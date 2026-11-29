@@ -71,6 +71,9 @@ const PPPanel = (() => {
     const result = PPAnalyse.analyse(bulletin, previous);
     const ia = bulletin.ia || null;
     const iaFor = name => ia?.matieres?.find(item => item.matiere === name);
+    // Nombre de fautes signalées (liste de l'appareil, ou relecture de l'IA).
+    const fixes = (result?.subjects || []).reduce((total, subject) => total + [subject.appreciation, ...(subject.teachers || []).map(teacher => teacher.appreciation)]
+      .reduce((sum, text) => sum + (ia ? aiParts(text || '', iaFor(subject.name)) : PPAnalyse.highlight(text || '')).filter(part => part.tone === 'fix').length, 0), 0);
     html += `<p class="pp-summary"><strong>Moyenne ${PPAnalyse.format(result.average)}</strong> (classe ${PPAnalyse.format(result.classAverage)})
       · Bilan <strong>${PPAnalyse.LEVELS[result.level]}</strong>
       ${result.trend !== null ? `· <span class="${result.trend >= 0 ? 'pp-good' : 'pp-bad'}">${result.trend >= 0 ? '+' : ''}${PPAnalyse.format(result.trend)} depuis le T${previousTerm(term)}</span>` : ''}
@@ -86,6 +89,8 @@ const PPPanel = (() => {
         }
         return rows.join('');
       }).join('')}</tbody></table></div>
+      <p class="pp-fix-count ${fixes ? 'has-fix' : ''}">${fixes ? `${fixes} faute${fixes > 1 ? 's' : ''} repérée${fixes > 1 ? 's' : ''} : soulignée${fixes > 1 ? 's' : ''} en rouge, avec la correction entre parenthèses.`
+        : ia ? 'Aucune faute repérée par l’IA dans les appréciations.' : 'Aucune faute courante repérée. La vérification de l’appareil ne connaît qu’une liste de fautes fréquentes : pour une vraie relecture, utilise l’aide IA.'}</p>
       <p class="muted pp-legend"><mark class="pp-pos">positif</mark> <mark class="pp-neg">négatif</mark> <span class="pp-fix"><u>faute</u> <span class="pp-corr">(correction)</span></span>
         ${ia ? ` · Analyse IA du ${esc(new Date(ia.date).toLocaleDateString('fr-FR'))} <button type="button" class="link-button pp-ia-clear">Revenir à l’analyse de l’appareil</button>` : ' · Analyse faite dans l’appareil'}</p>
       <div class="pp-synthesis">
@@ -309,11 +314,34 @@ Règles :
     return `${INSTRUCTIONS}\n\nVoici le bulletin anonymisé (format JSON) :\n${JSON.stringify(payload(bulletin, previous, name), null, 1)}`;
   }
 
+  // Le copier-coller depuis une app d'IA abîme parfois le texte : entités « &#x20; », « \ » en fin de ligne,
+  // caractères échappés à la manière Markdown (« \[ », « \_ »), guillemets typographiques. On répare avant de lire.
+  function repair(raw) {
+    return raw
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+      .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+      .replace(/\u00a0|\u202f/g, ' ')
+      .replace(/\\[ \t]*(\r?\n)/g, '$1')
+      .replace(/\\(?!["\\/bfnrtu])/g, '');
+  }
+  function parseJson(text) {
+    const cut = value => {
+      const start = value.indexOf('{');
+      const end = value.lastIndexOf('}');
+      if (start < 0 || end < start) throw Error('Je ne trouve pas de réponse au format attendu. Colle toute la réponse de l’IA.');
+      return value.slice(start, end + 1);
+    };
+    const attempts = [text, repair(text), repair(text).replace(/[“”«»]/g, '"')];
+    let problem;
+    for (const attempt of attempts) {
+      try { return JSON.parse(cut(attempt)); } catch (error) { problem = error; }
+    }
+    throw Error(problem?.message?.startsWith('Je ne trouve') ? problem.message : 'Réponse illisible, même après réparation. Dans l’app d’IA, utilise le bouton « Copier » sous la réponse, puis colle-la ici.');
+  }
+
   function extract(text) {
-    const start = text.indexOf('{');
-    const end = text.lastIndexOf('}');
-    if (start < 0 || end < start) throw Error('Je ne trouve pas de réponse au format attendu. Colle toute la réponse de l’IA.');
-    const data = JSON.parse(text.slice(start, end + 1));
+    const data = parseJson(text);
     if (!data || typeof data !== 'object' || (!Array.isArray(data.matieres) && !data.remarque)) throw Error('La réponse ne correspond pas au format demandé.');
     const list = value => Array.isArray(value) ? value.filter(item => typeof item === 'string').slice(0, 12) : [];
     return {

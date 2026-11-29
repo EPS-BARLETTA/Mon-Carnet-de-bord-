@@ -305,3 +305,7 @@ mark.pp-neg { background: #fbdcdc; color: inherit; border-radius: 3px; padding: 
 .sp-pill.tone-orange { background: #fde9d4; color: #8a4b0c; } .sp-pill.tone-red { background: #fadad6; color: #8f2318; }
 .student-profile .cbox h4 { margin: 12px 0 4px; font-size: .9rem; }
 @media (max-width: 600px) { .sp-figures { grid-template-columns: 1fr 1fr; } }
+
+/* Analyse des bulletins : bilan des fautes */
+.pp-fix-count { margin: 10px 0 2px; padding: 8px 12px; border-radius: 10px; background: #eef7f1; color: #1d6b40; font-weight: 600; }
+.pp-fix-count.has-fix { background: #fdeeee; color: #8f2318; }

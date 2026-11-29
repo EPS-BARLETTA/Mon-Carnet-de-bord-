@@ -269,9 +269,18 @@ const PPIA = (() => {
       plain: new RegExp(`(?<![\\p{L}])${loose(strip(word))}(?![\\p{L}])`, 'giu'),
       replacement: first.some(part => strip(part).toLowerCase() === strip(word).toLowerCase()) ? '[Prénom]' : '[Nom]',
     }));
+    // Prénom mal orthographié par un collègue (« Mathilde » pour « Matilde ») : un mot à une lettre près est masqué aussi.
+    const near = (a, b) => {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0;
+      while (i < a.length && a[i] === b[i]) i++;
+      return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1);
+    };
+    const firsts = first.map(part => strip(part).toLowerCase()).filter(part => part.length >= 4);
     return text => {
       let output = String(text || '');
       for (const item of patterns) output = output.replace(item.regex, item.replacement).replace(item.plain, item.replacement);
+      if (firsts.length) output = output.replace(/\p{Lu}[\p{L}'’]{3,}/gu, word => firsts.some(part => near(strip(word).toLowerCase().replace(/[’']$/, ''), part)) ? '[Prénom]' : word);
       return output;
     };
   }

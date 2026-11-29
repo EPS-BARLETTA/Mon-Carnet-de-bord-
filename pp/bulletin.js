@@ -85,9 +85,9 @@ const PronoteBulletin = (() => {
     if (classRow) info.className = join(classRow.items).replace(/\(.*$/, '').trim();
     if (!cols) return {...info, subjects: [], life: null, continued: false};
 
-    // Ligne de vie scolaire : elle commence par « Absences : » ou « Retards : ». Une appréciation qui parle
+    // Ligne de vie scolaire : elle commence par « Absences : », « Retards : » ou « Aucune absence ». Une appréciation qui parle
     // d'absences (« Trop d'absences ce trimestre… ») ne doit pas couper la lecture du bulletin.
-    const lifeRow = rows.filter(row => row.y < cols.header && /^\s*(Absences?|Retards?)\s*:/i.test(join(row.items))).at(-1);
+    const lifeRow = rows.filter(row => row.y < cols.header && /^\s*((Absences?|Retards?)\s*:|Aucune absence|Aucun retard)/i.test(join(row.items))).at(-1);
     const end = lifeRow ? lifeRow.y : -Infinity;
     const body = rows.filter(row => row.y < cols.header - 1 && row.y > end + 1 && !/Index Education/i.test(join(row.items)));
     const subjects = [];

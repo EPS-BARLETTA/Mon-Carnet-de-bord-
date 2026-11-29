@@ -24,6 +24,7 @@ const PronoteBulletin = (() => {
   const TEACHER = /^(M\.|Mme|MME|Mlle|MLLE|M |MM\.|Mmes|Melle)\s*\S/;
   const COUNT = /^\d{1,2}\s*\/\s*\d{1,2}$/;
   const AVERAGE = /^\d{1,2}[,.]\d{1,2}$|^\d{1,2}$|^Abs$|^Disp$|^N\.?\s?Not\.?$/i;
+  const LEADING = /^(\d{1,2}[,.]\d{1,2}|\d{1,2}|Abs|Disp|N\.?\s?Not\.?)\s+(\S.*)$/i;
 
   function upperShare(text) {
     const letters = text.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '');
@@ -94,6 +95,15 @@ const PronoteBulletin = (() => {
     let lastNameY = Infinity;
 
     for (const row of body) {
+      // Dans certains bulletins, la moyenne de la classe et le début de l'appréciation forment un seul morceau
+      // (« 17,39 Que dire… ») : on les sépare, sinon la moyenne et toute la première ligne étaient perdues.
+      row.items = row.items.flatMap(item => {
+        const glued = item.x >= cols.numbersStart && item.x < cols.remarksStart && LEADING.exec(item.text.trim());
+        if (!glued) return [item];
+        const share = glued[1].length / item.text.trim().length;
+        return [{...item, text: glued[1], width: item.width * share},
+          {...item, text: glued[2], x: Math.max(item.x + item.width * share, cols.remarksStart), width: item.width * (1 - share)}];
+      });
       const left = row.items.filter(item => item.x < cols.numbersStart);
       const middle = row.items.filter(item => item.x >= cols.numbersStart && item.x < cols.remarksStart);
       const right = row.items.filter(item => item.x >= cols.remarksStart);

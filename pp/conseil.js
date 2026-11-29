@@ -26,8 +26,7 @@ const PPConseil = (() => {
     const entry = {...bulletinEntry(group, term, studentId)};
     change(entry);
     if (!entry.validated) delete entry.validated;
-    if (!entry.conseilNote?.trim()) delete entry.conseilNote;
-    if (entry.eps || entry.conseil || entry.memo || entry.mentions.length || entry.validated || entry.conseilNote) termEntries[studentId] = entry;
+    if (entry.eps || entry.conseil || entry.memo || entry.mentions.length || entry.validated) termEntries[studentId] = entry;
     else delete termEntries[studentId];
     return carnetCommit(group, 'bulletins', {...group.bulletins, [term]: termEntries}, term);
   }
@@ -120,7 +119,7 @@ const PPConseil = (() => {
         <div class="conseil-choices" id="conseilMentionChoices" hidden>${BULLETIN_MENTIONS.filter(([key]) => !entry.mentions.includes(key)).map(([key, label]) => `<button type="button" class="cbadge big tone-${MENTION_TONE[key]}" data-add-mention="${key}">${esc(label)}</button>`).join('')}</div></div>
       <div class="conseil-bottom">
         <label class="conseil-validate"><input type="checkbox" id="conseilValid" ${entry.validated ? 'checked' : ''} ${locked ? 'disabled' : ''}> Validé au conseil</label>
-        <label class="conseil-note"><span>Note du conseil</span><textarea id="conseilNote" rows="2" maxlength="1000" placeholder="À retenir pour cet élève…" ${locked ? 'disabled' : ''}>${esc(entry.conseilNote || '')}</textarea></label>
+        <label class="conseil-note"><span>Mémo pour le conseil</span><textarea id="conseilNote" rows="3" maxlength="6000" placeholder="À retenir pour cet élève…" ${locked ? 'disabled' : ''}>${esc(entry.memo || '')}</textarea></label>
       </div>
       <div class="conseil-actions">
         ${next ? `<button type="button" class="primary" id="conseilNext">${esc(next.name)} →</button>` : '<button type="button" class="primary" id="conseilEnd">Fin de la liste · trombinoscope</button>'}
@@ -163,7 +162,7 @@ const PPConseil = (() => {
       // Note libre du conseil : enregistrée en tapant.
       let noteTimer;
       const note = panel.querySelector('#conseilNote');
-      const saveNote = () => { clearTimeout(noteTimer); saveEntry(group, term, student.id, item => { item.conseilNote = note.value.slice(0, 1000); }); };
+      const saveNote = () => { clearTimeout(noteTimer); saveEntry(group, term, student.id, item => { item.memo = note.value.slice(0, 6000); }); };
       note.oninput = () => { clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 500); };
       note.onblur = saveNote;
     }

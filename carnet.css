@@ -309,3 +309,12 @@ mark.pp-neg { background: #fbdcdc; color: inherit; border-radius: 3px; padding: 
 /* Analyse des bulletins : bilan des fautes */
 .pp-fix-count { margin: 10px 0 2px; padding: 8px 12px; border-radius: 10px; background: #eef7f1; color: #1d6b40; font-weight: 600; }
 .pp-fix-count.has-fix { background: #fdeeee; color: #8f2318; }
+
+/* Mode conseil : carte et fiche « Remarque générale » */
+.conseil-class-icon { width: 84px; height: 104px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, #3d7fc4, #2a5f99); color: #fff; font-weight: 800; letter-spacing: .02em; }
+.conseil-class-icon.big { width: 104px; height: 130px; border-radius: 12px; font-size: 1.15rem; box-shadow: 0 3px 10px rgb(0 0 0 / 15%); }
+.conseil-card-class { border-color: #9cc4ec; border-style: dashed; }
+.conseil-synthese { display: block; border-left-color: #3d7fc4; }
+.conseil-synthese textarea { width: 100%; border: 0; padding: 0; resize: vertical; font: inherit; font-size: 1.05rem; line-height: 1.5; background: transparent; color: #1d2b3a; }
+.conseil-synthese textarea:focus { outline: none; }
+.conseil-synthese:focus-within { box-shadow: 0 0 0 3px rgb(61 139 217 / 18%); }

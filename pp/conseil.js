@@ -30,6 +30,17 @@ const PPConseil = (() => {
     else delete termEntries[studentId];
     return carnetCommit(group, 'bulletins', {...group.bulletins, [term]: termEntries}, term);
   }
+  // Remarque générale de la classe (introduction du conseil) : group.conseilClasse[trimestre] = {synthese, memo, presented}.
+  const classEntry = (group, term) => ({synthese: '', memo: '', presented: false, ...(group.conseilClasse?.[term] || {})});
+  function saveClass(group, term, change) {
+    const entry = classEntry(group, term);
+    change(entry);
+    const all = {...(group.conseilClasse || {})};
+    if (entry.synthese || entry.memo || entry.presented) all[term] = {synthese: entry.synthese, memo: entry.memo, ...(entry.presented ? {presented: true} : {})};
+    else delete all[term];
+    return carnetCommit(group, 'conseilClasse', all, term);
+  }
+
   const setValidated = (group, term, studentId, value) => saveEntry(group, term, studentId, entry => { entry.validated = value; });
 
   // Appui long (≈ 0,6 s) sur un élément ; un appui court ne déclenche rien.
@@ -63,7 +74,13 @@ const PPConseil = (() => {
         <button type="button" id="conseilExit" class="conseil-quit">✕ Quitter le mode conseil</button>
       </div>
       <div class="conseil-progress" aria-hidden="true"><span style="width:${students.length ? Math.round(done / students.length * 100) : 0}%"></span></div>
-      <ul class="conseil-grid">${students.map((student, i) => {
+      <ul class="conseil-grid">
+      <li><button type="button" class="conseil-card conseil-card-class${classEntry(group, term).presented ? ' is-valid' : ''}" id="conseilClassCard">
+        <span class="conseil-class-icon" aria-hidden="true">Classe</span>
+        <strong>Remarque générale</strong>
+        <span class="conseil-mini">Introduction du conseil</span>
+        ${classEntry(group, term).presented ? '<span class="conseil-check" aria-label="Présentée">✓</span>' : ''}
+      </button></li>${students.map((student, i) => {
         const {entry, result} = info(group, term, student);
         return `<li><button type="button" class="conseil-card${entry.validated ? ' is-valid' : ''}" data-conseil="${i}">
           <span class="conseil-photo" data-photo="${i}"></span>
@@ -77,11 +94,76 @@ const PPConseil = (() => {
     panel.querySelectorAll('[data-photo]').forEach(slot => slot.replaceWith(RosterPortraits.photo(students[Number(slot.dataset.photo)].portrait)));
     panel.querySelector('#conseilExit').onclick = () => { setOn(false); onExit(); };
     panel.querySelectorAll('[data-conseil]').forEach(card => card.onclick = () => fiche(panel, group, term, students, Number(card.dataset.conseil), onExit));
+    panel.querySelector('#conseilClassCard').onclick = () => classFiche(panel, group, term, students, onExit);
     window.scrollTo({top: panel.getBoundingClientRect().top + window.scrollY - 12});
   }
 
   const MENTION_TONE = {felicitations: 'gold', encouragements: 'green', travail: 'red', conduite: 'red', 'mise-en-garde': 'orange'};
   const LEVEL_TONE = {excellent: 'green', tresbon: 'green', satisfaisant: 'blue', mitige: 'orange', fragile: 'red'};
+
+  // Fiche « Remarque générale » : la présentation de la classe, lue avant de passer aux élèves un par un.
+  function classFiche(panel, group, term, students, onExit) {
+    const locked = carnetTermLocked(group, term);
+    const entry = classEntry(group, term);
+    const results = students.map(student => info(group, term, student).result).filter(Boolean);
+    const averages = results.map(result => result.average).filter(value => value !== null);
+    const mean = averages.length ? Math.round(averages.reduce((a, b) => a + b, 0) / averages.length * 100) / 100 : null;
+    const done = students.filter(student => bulletinEntry(group, term, student.id).validated).length;
+    const first = students[0];
+    panel.innerHTML = `<section class="card conseil-fiche${entry.presented ? ' is-valid' : ''}">
+      <div class="conseil-head">
+        <button type="button" id="conseilBack">← Trombinoscope</button>
+        <span class="muted">Introduction</span>
+        <button type="button" id="conseilQuit" class="conseil-quit">✕ Quitter le mode conseil</button>
+      </div>
+      <div class="cbox cbox-identity">
+        <span class="conseil-class-icon big" aria-hidden="true">Classe</span>
+        <div><h2>Remarque générale</h2><span class="cbadge tone-blue">Trimestre ${esc(term)}</span>
+          ${entry.presented ? '<span class="cbadge tone-valid">✓ Présentée</span>' : ''}</div>
+      </div>
+      <div class="conseil-figures">
+        <div class="cbox cbox-figure tone-blue"><span>Élèves</span><strong>${students.length}</strong></div>
+        <div class="cbox cbox-figure tone-blue"><span>Moyenne des élèves</span><strong>${mean === null ? '—' : PPAnalyse.format(mean)}</strong></div>
+        <div class="cbox cbox-figure tone-blue"><span>Bulletins importés</span><strong>${results.length} / ${students.length}</strong></div>
+      </div>
+      <label class="cbox cbox-text conseil-synthese"><h3>Présentation de la classe</h3>
+        <textarea id="conseilSynthese" rows="8" maxlength="4000" placeholder="La synthèse lue en introduction du conseil…" ${locked ? 'disabled' : ''}>${esc(entry.synthese)}</textarea></label>
+      <div class="conseil-bottom">
+        <label class="conseil-validate"><input type="checkbox" id="conseilPresented" ${entry.presented ? 'checked' : ''} ${locked ? 'disabled' : ''}> Présentée au conseil</label>
+        <label class="conseil-note"><span>Mémo pour le conseil</span><textarea id="conseilClassMemo" rows="3" maxlength="6000" placeholder="Points à aborder pour toute la classe…" ${locked ? 'disabled' : ''}>${esc(entry.memo)}</textarea></label>
+      </div>
+      <p class="muted">${done} / ${students.length} élève${students.length > 1 ? 's' : ''} validé${done > 1 ? 's' : ''}.</p>
+      <div class="conseil-actions">
+        ${first ? `<button type="button" class="primary" id="conseilNext">${esc(first.name)} →</button>` : ''}
+      </div>
+      <p class="muted" id="conseilStatus" role="status"></p>
+    </section>`;
+    panel.querySelector('#conseilBack').onclick = () => render(panel, group, term, students, onExit);
+    panel.querySelector('#conseilQuit').onclick = () => { setOn(false); onExit(); };
+    const status = text => { panel.querySelector('#conseilStatus').textContent = text; };
+    if (!locked) {
+      [['#conseilSynthese', 'synthese', 4000], ['#conseilClassMemo', 'memo', 6000]].forEach(([selector, key, max]) => {
+        const area = panel.querySelector(selector);
+        let timer;
+        const save = () => { clearTimeout(timer); if (!saveClass(group, term, item => { item[key] = area.value.slice(0, max); })) status('Enregistrement impossible.'); };
+        area.oninput = () => { clearTimeout(timer); timer = setTimeout(save, 500); };
+        area.onblur = save;
+      });
+      panel.querySelector('#conseilPresented').onchange = event => {
+        if (!saveClass(group, term, item => { item.presented = event.target.checked; })) { event.target.checked = !event.target.checked; return status('Enregistrement impossible.'); }
+        panel.querySelector('.conseil-fiche').classList.toggle('is-valid', event.target.checked);
+        const badge = panel.querySelector('.cbox-identity .tone-valid');
+        if (event.target.checked && !badge) panel.querySelector('.cbox-identity div').insertAdjacentHTML('beforeend', '<span class="cbadge tone-valid">✓ Présentée</span>');
+        if (!event.target.checked && badge) badge.remove();
+      };
+    }
+    const next = panel.querySelector('#conseilNext');
+    if (next) next.onclick = () => {
+      if (!locked) saveClass(group, term, item => { item.synthese = panel.querySelector('#conseilSynthese').value.slice(0, 4000); item.memo = panel.querySelector('#conseilClassMemo').value.slice(0, 6000); });
+      fiche(panel, group, term, students, 0, onExit);
+    };
+    window.scrollTo({top: panel.getBoundingClientRect().top + window.scrollY - 12});
+  }
 
   function fiche(panel, group, term, students, index, onExit) {
     const student = students[index];

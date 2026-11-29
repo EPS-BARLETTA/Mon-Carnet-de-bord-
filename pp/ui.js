@@ -262,9 +262,11 @@ const PPIA = (() => {
   function anonymizer(name) {
     const words = String(name || '').split(/[\s-]+/).filter(word => word.length >= 2);
     const first = PPAnalyse.firstName(name).split(/[\s-]+/).filter(Boolean);
+    // « I » majuscule et « l » minuscule se confondent dans les noms saisis (« Iulia » / « lulia ») : on accepte les deux.
+    const loose = word => escapeRegex(word).replace(/[Il]/g, '[Il]');
     const patterns = words.map(word => ({
-      regex: new RegExp(`(?<![\\p{L}])${escapeRegex(word)}(?![\\p{L}])`, 'giu'),
-      plain: new RegExp(`(?<![\\p{L}])${escapeRegex(strip(word))}(?![\\p{L}])`, 'giu'),
+      regex: new RegExp(`(?<![\\p{L}])${loose(word)}(?![\\p{L}])`, 'giu'),
+      plain: new RegExp(`(?<![\\p{L}])${loose(strip(word))}(?![\\p{L}])`, 'giu'),
       replacement: first.some(part => strip(part).toLowerCase() === strip(word).toLowerCase()) ? '[Prénom]' : '[Nom]',
     }));
     return text => {
@@ -275,7 +277,10 @@ const PPIA = (() => {
   }
 
   function payload(bulletin, previous, name) {
-    const hide = anonymizer(name);
+    // Masque le nom de la classe ET celui lu dans le PDF, au cas où leur orthographe diffère.
+    const hideClass = anonymizer(name);
+    const hidePdf = bulletin.name && bulletin.name !== name ? anonymizer(bulletin.name) : text => text;
+    const hide = text => hidePdf(hideClass(text));
     return {
       trimestre: Number(bulletin.term) || null,
       matieres: bulletin.subjects.map(subject => ({

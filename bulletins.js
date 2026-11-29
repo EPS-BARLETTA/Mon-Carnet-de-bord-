@@ -8,6 +8,15 @@ const BULLETIN_MENTIONS = [
   ['mise-en-garde', 'Mise en garde'],
 ];
 
+// Mémo pour le conseil : une seule case, partagée par la fiche et le mode conseil.
+// L'ancienne « Note du conseil » (conseilNote) est reprise à la fin du mémo, sans doublon.
+function memoOf(entry) {
+  const memo = typeof entry?.memo === 'string' ? entry.memo : '';
+  const note = typeof entry?.conseilNote === 'string' ? entry.conseilNote.trim() : '';
+  if (!note || memo.includes(note)) return memo;
+  return memo.trim() ? `${memo.trimEnd()}\n${note}` : note;
+}
+
 function bulletinEntry(group, term, studentId) {
   const entry = group.bulletins?.[term]?.[studentId];
   const text = key => typeof entry?.[key] === 'string' ? entry[key] : '';
@@ -16,10 +25,9 @@ function bulletinEntry(group, term, studentId) {
   return {
     eps: shared ?? text('eps'),
     conseil: text('conseil'),
-    memo: text('memo'),
+    memo: memoOf(entry),
     mentions: BULLETIN_MENTIONS.map(([key]) => key).filter(key => mentions.includes(key)),
     ...(entry?.validated ? {validated: true} : {}),
-    ...(typeof entry?.conseilNote === 'string' && entry.conseilNote.trim() ? {conseilNote: entry.conseilNote.slice(0, 1000)} : {}),
   };
 }
 
@@ -164,7 +172,7 @@ function renderBulletins(group, term, students, principal) {
       if (old?.eps) {
         const termEntries = {...group.bulletins[term]};
         const {eps, ...rest} = old;
-        if (rest.conseil || rest.memo || rest.mentions?.length) termEntries[studentId] = rest;
+        if (rest.conseil || rest.memo || rest.conseilNote || rest.mentions?.length || rest.validated) termEntries[studentId] = rest;
         else delete termEntries[studentId];
         carnetCommit(group, 'bulletins', {...group.bulletins, [term]: termEntries}, term);
       }
@@ -178,7 +186,7 @@ function renderBulletins(group, term, students, principal) {
     if (JSON.stringify(entry) === JSON.stringify(current)) return true;
     const studentId = students[index].id;
     const termEntries = {...group.bulletins?.[term]};
-    if (entry.eps || entry.conseil || entry.memo || entry.mentions.length || entry.validated || entry.conseilNote) termEntries[studentId] = entry;
+    if (entry.eps || entry.conseil || entry.memo || entry.mentions.length || entry.validated) termEntries[studentId] = entry;
     else delete termEntries[studentId];
     if (!carnetCommit(group, 'bulletins', {...group.bulletins, [term]: termEntries}, term)) {
       status.textContent = 'La fiche n’a pas été enregistrée. Tu peux encore copier le texte.';

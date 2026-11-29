@@ -210,7 +210,7 @@ const PPConseil = (() => {
     </section>`;
     panel.querySelector('#conseilPhoto').replaceWith(RosterPortraits.photo(student.portrait));
     panel.querySelector('#conseilBack').onclick = () => render(panel, group, term, students, onExit);
-    panel.querySelector('#conseilQuit').onclick = () => { setOn(false); onExit(); };
+    panel.querySelector('#conseilQuit').onclick = () => { setOn(false); onExit(student.id); };
     const status = text => { panel.querySelector('#conseilStatus').textContent = text; };
     const reload = () => fiche(panel, group, term, students, index, onExit);
     if (!locked) {

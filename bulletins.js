@@ -40,6 +40,9 @@ function bulletinNotesSummary(group, term, studentId) {
     <p class="bulletin-notes">${rows}</p>${tags.length ? `<p class="muted">${esc(tags.join(' · '))}</p>` : ''}`;
 }
 
+// Élève en cours par classe et trimestre : on y revient en quittant le mode conseil ou en rouvrant les bulletins.
+const bulletinFocus = {};
+
 function renderBulletins(group, term, students, principal) {
   const panel = $('carnetContent');
   const locked = carnetTermLocked(group, term);
@@ -49,7 +52,10 @@ function renderBulletins(group, term, students, principal) {
   }
 
   if (principal && PPConseil.isOn()) {
-    PPConseil.render(panel, group, term, students, () => renderBulletins(group, term, students, principal));
+    PPConseil.render(panel, group, term, students, studentId => {
+      if (studentId) bulletinFocus[`${group.id}:${term}`] = studentId;
+      renderBulletins(group, term, students, principal);
+    });
     return;
   }
 
@@ -99,7 +105,8 @@ function renderBulletins(group, term, students, principal) {
   const status = $('bulletinStatus');
   const copy = $('copyBulletin');
   const checks = [...form.querySelectorAll('input[name="mention"]')];
-  let index = 0;
+  const focusKey = `${group.id}:${term}`;
+  let index = Math.max(0, students.findIndex(student => student.id === bulletinFocus[focusKey]));
   let reading = false;
   let current;
   let lastProposal = '';
@@ -115,6 +122,7 @@ function renderBulletins(group, term, students, principal) {
   function load() {
     const student = students[index];
     current = bulletinEntry(group, term, student.id);
+    bulletinFocus[focusKey] = student.id;
     picker.value = String(index);
     prev.disabled = index === 0;
     next.disabled = index === students.length - 1;

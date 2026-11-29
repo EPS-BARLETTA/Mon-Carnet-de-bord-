@@ -180,16 +180,16 @@ const PPAnalyse = (() => {
   }
 
   const OPENERS = {
-    excellent: ['Un excellent trimestre pour {P}.', 'Excellent trimestre. {P} fournit un travail sérieux et de qualité dans l’ensemble des matières.', 'Quel bilan, {P} ! Vos enseignants sont unanimes : ce trimestre est excellent.', 'Quel splendide bilan, {P} !'],
+    excellent: ['Un excellent trimestre à tous points de vue pour {P}.', 'Un excellent trimestre pour {P}.', 'Excellent trimestre. {P} fournit un travail sérieux et de qualité dans l’ensemble des matières.', 'Quel bilan, {P} ! Vos enseignants sont unanimes : ce trimestre est excellent.', 'Quel splendide bilan, {P} !'],
     tresbon: ['Un très bon bilan trimestriel pour {P}.', 'Des résultats plus que satisfaisants ce trimestre pour {P}.', 'Un très bon trimestre dans l’ensemble pour {P}.', 'Le bilan ce trimestre est plus que satisfaisant pour {P}.'],
-    satisfaisant: ['Le bilan de ce trimestre est satisfaisant pour {P}.', 'Un bilan satisfaisant dans l’ensemble pour {P}.', 'Des résultats satisfaisants ce trimestre pour {P}.', 'En termes de résultats, le bilan est satisfaisant pour {P}.'],
+    satisfaisant: ['Un bilan trimestriel satisfaisant mais perfectible pour {P}.', 'Le bilan de ce trimestre est satisfaisant pour {P}.', 'Un bilan satisfaisant dans l’ensemble pour {P}.', 'Des résultats satisfaisants ce trimestre pour {P}.', 'En termes de résultats, le bilan est satisfaisant pour {P}.'],
     mitige: ['Un bilan mitigé ce trimestre pour {P}.', 'Le bilan reste mitigé ce trimestre.', 'Des résultats en demi-teinte ce trimestre pour {P}.', 'Des hauts et des bas ce trimestre pour {P}.'],
     fragile: ['Des résultats fragiles ce trimestre pour {P}.', 'Le bilan de ce trimestre est préoccupant.', 'Un trimestre difficile pour {P}.'],
   };
   const CLOSERS = {
     excellent: ['Ne changez rien.', 'Poursuivez ainsi.', 'Bravo et continuez sur cette lancée !'],
     tresbon: ['Poursuivez ainsi.', 'Conservez ce bel état d’esprit.', 'Il faudra poursuivre ainsi sans faiblir.'],
-    satisfaisant: ['Vous en êtes largement capable.', 'À vous de jouer !', 'Nous comptons sur vous pour le trimestre prochain.', 'Vous avez du potentiel : surprenez-nous !'],
+    satisfaisant: ['Vous en êtes largement capable.', 'Nous vous en savons largement capable.', 'À vous de jouer !', 'Nous comptons sur vous pour le trimestre prochain.', 'Vous avez du potentiel : surprenez-nous !'],
     mitige: ['Vous en êtes capable, à vous de jouer !', 'Nous comptons sur vous pour inverser la tendance.', 'Ne vous découragez pas, vous en êtes capable.'],
     fragile: ['Ne vous découragez pas et poursuivez vos efforts.', 'Nous comptons sur vous pour réagir rapidement.', 'Il faudra impérativement vous mobiliser, vous en êtes capable.'],
   };

@@ -103,14 +103,14 @@ const PPPanel = (() => {
           <button type="button" class="pp-remark-clear"${context.hasRemark?.() ? '' : ' hidden'}>Effacer la remarque</button>
           ${ia?.remarque ? '<button type="button" class="pp-remark-ia">Remarque de l’IA</button>' : ''}
         </div>
-        ${suggestion(ia?.mention && ia.mention !== 'aucune' ? ia.mention : result.mention, ia?.justification)}
+        ${suggestion(ia ? ia.mention : result.mention, ia?.justification)}
       </div>`}`;
     container.innerHTML = html;
     bind(container, context, result, bulletin);
   }
 
   function suggestion(mention, why) {
-    if (!MENTIONS[mention]) return '<p class="muted">Mention suggérée : aucune.</p>';
+    if (!MENTIONS[mention]) return `<p class="muted">Mention suggérée : aucune.${why ? ` — ${esc(why)}` : ''}</p>`;
     return `<p class="pp-mention">Mention suggérée : <strong>${MENTIONS[mention]}</strong>${why ? ` <span class="muted">— ${esc(why)}</span>` : ''}
       <button type="button" class="pp-check" data-mention="${mention}">Cocher</button></p>`;
   }

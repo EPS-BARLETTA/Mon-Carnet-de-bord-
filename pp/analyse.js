@@ -98,6 +98,9 @@ const PPAnalyse = (() => {
     [/oubli|matériel|devoirs? (?:non|pas) (?:fait|rendu)|consigne/i, 'organisation', 'l’organisation et le suivi des consignes'],
   ];
 
+  // Remarques d'attitude dans une appréciation (bavardages, distractions, concentration, sérieux en classe).
+  const ATTITUDE = /bavard|distrai|inattenti|dissip|agit[ée]|se retourne|(?:rester|être|bien|davantage) concentré|manque de concentration|plus de concentration|meilleure concentration|concentration n['’]|attitude[^.]{0,40}(?:pas|peu|n['’]est)|comportement/i;
+
   const mean = values => {
     const list = values.filter(Number.isFinite);
     return list.length ? Math.round(list.reduce((sum, value) => sum + value, 0) / list.length * 100) / 100 : null;
@@ -121,7 +124,8 @@ const PPAnalyse = (() => {
         if (subject.note >= 16 || (diff !== null && diff >= 2)) level = 'fort';
         if (subject.note < 10 || (diff !== null && diff <= -2.5) || (subject.note < 12 && neg > pos)) level = 'faible';
       } else if (neg > pos + 1) level = 'faible';
-      return {...subject, label: subjectName(subject.name), diff, pos, neg, delta, level, texts};
+      const attitude = ATTITUDE.test(texts.join(' '));
+      return {...subject, label: subjectName(subject.name), diff, pos, neg, delta, level, texts, attitude};
     });
     const average = mean(subjects.map(subject => subject.note));
     const classAverage = mean(subjects.map(subject => subject.classAverage));
@@ -146,6 +150,12 @@ const PPAnalyse = (() => {
       else level = 'fragile';
     } else if (negativeCount > positives) level = 'mitige';
 
+    // Attitude relevée dans plusieurs matières (ou absences non justifiées) : de bons résultats ne suffisent pas,
+    // la remarque doit le dire et il n'y a pas de félicitations.
+    const attitudeCount = subjects.filter(subject => subject.attitude).length;
+    const reserve = attitudeCount >= 3 || life.unjustified >= 2 || (attitudeCount >= 2 && life.late >= 3);
+    if (level === 'excellent' && (reserve || attitudeCount || negativeCount >= 3)) level = 'tresbon';
+
     const forts = [];
     if (strong.length) forts.push(`Très bons résultats en ${list(strong.map(subject => subject.label))}`);
     if (qualities.length) forts.push(`Souligné par les enseignants : ${qualities.slice(0, 4).map(text => text.replace(/^votre |^vos /, '')).join(', ')}`);
@@ -158,11 +168,12 @@ const PPAnalyse = (() => {
     if (life.late >= 3) faibles.push(`Ponctualité : ${life.late} retards`);
 
     let mention = '';
-    if (level === 'excellent' || (level === 'tresbon' && !issues.some(issue => issue.key === 'attitude') && positives >= negativeCount * 2)) mention = 'felicitations';
+    if (reserve) mention = '';
+    else if (level === 'excellent' || (level === 'tresbon' && !issues.some(issue => issue.key === 'attitude') && positives >= negativeCount * 2)) mention = 'felicitations';
     else if ((level === 'tresbon' || level === 'satisfaisant') && !issues.some(issue => issue.key === 'attitude') && (positives > negativeCount || (trend !== null && trend >= 0.8))) mention = 'encouragements';
     else if ((trend !== null && trend >= 1.5) && !issues.some(issue => issue.key === 'attitude')) mention = 'encouragements';
 
-    return {subjects, average, classAverage, trend, level, strong, weak, qualities, issues, life, forts, faibles, mention};
+    return {subjects, average, classAverage, trend, level, strong, weak, qualities, issues, life, forts, faibles, mention, reserve, attitudeCount};
   }
 
   function list(items) {
@@ -197,13 +208,22 @@ const PPAnalyse = (() => {
   function remark(result, name, variant = 0) {
     const P = firstName(name) || 'l’élève';
     const sentences = [];
-    sentences.push(pick(OPENERS[result.level], variant).replace('{P}', P));
+    const reserved = result.reserve && ['excellent', 'tresbon', 'satisfaisant'].includes(result.level);
+    if (reserved) {
+      const results = result.level === 'satisfaisant' ? 'corrects' : 'très bons';
+      sentences.push(pick([`Les résultats sont ${results} ce trimestre pour ${P}, mais ils ne doivent pas masquer une attitude en classe trop souvent dissipée.`,
+        `${result.level === 'satisfaisant' ? 'Des résultats corrects' : 'De très bons résultats'} ce trimestre pour ${P}, mais l’attitude en classe ne suit pas.`,
+        `En termes de résultats, le bilan est ${result.level === 'satisfaisant' ? 'satisfaisant' : 'très bon'} pour ${P}, mais l’attitude en classe pose question.`], variant));
+    } else sentences.push(pick(OPENERS[result.level], variant).replace('{P}', P));
     if (result.trend !== null && result.trend >= 0.8) {
       sentences.push(pick([`${P} a su prendre en compte les remarques du précédent trimestre pour progresser. Bravo !`, 'Les résultats sont en hausse : c’est encourageant.', 'Une belle réaction par rapport au trimestre précédent.'], variant));
     } else if (result.trend !== null && result.trend <= -0.8) {
       sentences.push(pick(['Des résultats en baisse par rapport au trimestre précédent : attention à ce relâchement.', 'Attention, les résultats sont en baisse et ce relâchement risque de vous faire accumuler des lacunes.'], variant));
     }
-    if (result.qualities.length && result.level !== 'fragile') {
+    if (reserved) {
+      sentences.push(pick([`Bavardages, distractions et manque de concentration sont relevés dans ${result.attitudeCount >= 3 ? 'la plupart des matières' : 'plusieurs matières'} : il faudra adopter une attitude plus sérieuse en classe.`,
+        'Vos enseignants attendent davantage de sérieux et de concentration en classe.'], variant));
+    } else if (result.qualities.length && result.level !== 'fragile') {
       const picked = result.qualities.slice(0, 2);
       sentences.push(pick([`Vos enseignants soulignent ${list(picked)}.`, `L’ensemble de l’équipe pédagogique souligne ${list(picked)}.`], variant));
     } else if (result.qualities.length) {
@@ -216,12 +236,13 @@ const PPAnalyse = (() => {
       sentences.push(pick([`Attention cependant en ${list(weak.slice(0, 3))} où les résultats ne sont pas à la hauteur de votre potentiel.`, `Il faudra fournir davantage d’efforts en ${list(weak.slice(0, 3))}.`], variant));
     }
     const keys = new Set(result.issues.map(issue => issue.key));
-    if (keys.has('attitude')) sentences.push('Il vous faudra également adopter une attitude plus propice au travail en classe.');
+    if (keys.has('attitude') && !reserved) sentences.push('Il vous faudra également adopter une attitude plus propice au travail en classe.');
     if (keys.has('travail') && result.level !== 'excellent') sentences.push('Un travail personnel plus régulier sera nécessaire pour progresser.');
     if (keys.has('oral') && ['excellent', 'tresbon', 'satisfaisant'].includes(result.level)) sentences.push(pick(['Osez davantage participer à l’oral, vous avez beaucoup à partager.', 'Il vous faudra sortir de votre zone de confort et oser vous mettre en avant : nous souhaiterions vous voir rayonner en classe.'], variant));
-    if (result.life.unjustified || result.life.halfDays >= 6) sentences.push('Veillez également à votre assiduité.');
+    if (result.life.unjustified && result.life.late >= 3) sentences.push('Attention également aux retards et aux absences non justifiées.');
+    else if (result.life.unjustified || result.life.halfDays >= 6) sentences.push('Veillez également à votre assiduité.');
     else if (result.life.late >= 3) sentences.push('Attention aussi à la ponctualité.');
-    sentences.push(pick(CLOSERS[result.level], variant + 1));
+    sentences.push(reserved ? pick(['Nous comptons sur vous pour corriger cela au prochain trimestre.', 'Vous avez les capacités pour être un élément moteur de la classe : à vous de jouer !'], variant + 1) : pick(CLOSERS[result.level], variant + 1));
     return sentences.join(' ');
   }
 

@@ -277,6 +277,7 @@ const PPIA = (() => {
   function payload(bulletin, previous, name) {
     const hide = anonymizer(name);
     return {
+      trimestre: Number(bulletin.term) || null,
       matieres: bulletin.subjects.map(subject => ({
         matiere: subject.name,
         moyenne_eleve: subject.note,
@@ -306,7 +307,20 @@ Règles :
 - « positif » et « negatif » : courts extraits (2 à 8 mots) recopiés EXACTEMENT, caractère pour caractère, depuis l'appréciation de la matière ; positif = qualité, réussite, progrès ; negatif = difficulté, manque, attitude à corriger.
 - « corrections » : uniquement les vraies fautes d'orthographe, de grammaire ou d'accord dans les appréciations ; « erreur » est recopiée EXACTEMENT (quelques mots autour de la faute) ; « correction » est la même portion corrigée. N'invente pas de faute, ne corrige pas le style.
 - Points forts et faibles : synthèse de l'ensemble du bulletin (matières, attitude, travail, vie scolaire, évolution), 2 à 5 éléments chacun, sans répéter les notes.
-- Remarque : 300 à 600 caractères, en français soigné, au ton bienveillant et exigeant d'un conseil de classe : une première phrase de bilan d'ensemble (« Un excellent trimestre… », « Le bilan reste mitigé… »), l'évolution par rapport au trimestre précédent si elle est connue, les qualités soulignées par les enseignants, les points à travailler en nommant précisément les matières, puis un encouragement final (« Vous en êtes largement capable. », « Poursuivez ainsi. »). Vouvoie l'élève ou parle de lui à la troisième personne. Utilise [Prénom] pour désigner l'élève. Ne cite aucun enseignant. N'invente aucune information absente du bulletin. N'écris pas la mention dans la remarque.
+- Remarque : écrite dans le style du professeur principal décrit ci-dessous, en français soigné. Longueur adaptée à l'élève : 1 à 2 phrases (150 à 300 caractères) pour un excellent bilan sans réserve ; 3 à 4 phrases (300 à 550 caractères) quand il y a des points à travailler ; jamais plus de 600 caractères.
+- Style du professeur principal :
+  • Plus le bilan est bon, plus la remarque est courte : un excellent élève peut n'avoir qu'une phrase (« Un excellent trimestre à tous points de vue. Poursuivez ainsi. », « Un second trimestre à l'image du premier : excellent. »).
+  • Il parle au nom du conseil (« nous », « vos enseignants », « l'ensemble de l'équipe pédagogique ») et mêle la troisième personne et le vouvoiement dans la même remarque (« Un très bon trimestre pour [Prénom]. Vos enseignants soulignent… Poursuivez ainsi. »).
+  • Première phrase : un bilan d'ensemble net et varié (« Un excellent trimestre pour [Prénom]. », « Le bilan ce trimestre est plus que satisfaisant pour [Prénom]. », « Quel splendide bilan, [Prénom] ! », « Un bilan trimestriel satisfaisant mais perfectible. », « Des résultats en baisse ce trimestre. », « Le bilan reste mitigé. », « En termes de résultats, le bilan est satisfaisant. »). Il ouvre parfois par les qualités elles-mêmes (« Travailleur et investi, [Prénom] réalise un excellent trimestre. », « Sérieuse, travailleuse, exemplaire : ces adjectifs reviennent dans chaque remarque de vos enseignants. »).
+  • Il s'appuie sur ce que disent les enseignants : qualités précises (sérieux, rigueur, dynamisme, curiosité, créativité, implication, exemplarité) et attitude (participation, concentration, bavardages, confiance en soi).
+  • Il regroupe volontiers les matières par blocs quand plusieurs vont ensemble (« le bloc scientifique », « le bloc littéraire et d'expression ») et peut dire d'un très bon élève qu'il fait partie « des éléments moteurs de la classe ».
+  • Il nomme précisément les matières fragiles (« Attention cependant en physique-chimie où le niveau reste fragile. ») et donne un conseil concret, pas seulement un constat (« il vous faudra sortir de votre zone de confort et participer davantage », « un travail personnel plus régulier sera nécessaire »).
+  • Il tient compte du moment de l'année (champ « trimestre ») : au 1er trimestre, regard vers le suivant (« laissant présager une très belle année scolaire », « nous comptons sur vous au prochain trimestre ») ; au 2e, la fin d'année (« pour finir l'année en beauté », « au dernier trimestre ») ; au 3e, le bilan annuel et l'an prochain (« qui vient clôturer une belle année scolaire », « l'an prochain »).
+  • Si le trimestre précédent est connu, il relève l'évolution (« [Prénom] a su prendre en compte les remarques du précédent trimestre pour progresser. Bravo ! », « Attention à ce relâchement. »).
+  • Ton bienveillant mais exigeant, expressif et chaleureux ; il peut utiliser des tournures vivantes (« osez vous mettre en avant », « vous avez du potentiel et nous souhaiterions vous voir rayonner en classe », « ne vous reposez pas sur vos lauriers », « surprenez-nous ! »), sans en abuser.
+  • Dernière phrase : un encouragement adapté (« Poursuivez ainsi. », « Ne changez rien. », « Conservez ce bel état d'esprit. », « Vous en êtes largement capable. », « Nous vous en savons largement capable. », « À vous de jouer ! », « Nous comptons sur vous. », « Ne vous découragez pas. »).
+  • Évite les formules creuses et répétitives (« de bons résultats, poursuivez ainsi » sans rien d'autre) : chaque remarque doit être propre à l'élève.
+  Utilise [Prénom] pour désigner l'élève. Ne cite aucun enseignant. N'invente aucune information absente du bulletin. N'écris pas la mention dans la remarque.
 - Mention : félicitations pour un excellent bilan sans réserve ; encouragements pour un bilan satisfaisant porté par les efforts ou les progrès ; sinon aucune.`;
 
   // Texte prêt à coller dans une IA : consignes + bulletin anonymisé (aucun nom).

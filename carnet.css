@@ -224,7 +224,7 @@ mark.pp-neg { background: #fbdcdc; color: inherit; border-radius: 3px; padding: 
 .conseil-text { margin: 0; white-space: pre-wrap; }
 .conseil-validate { display: flex; align-items: center; gap: 12px; margin: 18px 0 6px; padding: 14px 16px; border: 2px solid #9cc4ec; border-radius: 14px; font-size: 1.15rem; font-weight: 700; background: #fff; }
 .conseil-validate input { width: 30px; height: 30px; accent-color: #3d8bd9; }
-.conseil-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.conseil-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 10px; }
 .conseil-actions button { min-height: 52px; font-size: 1.05rem; }
 @media (max-width: 600px) { .conseil-figures, .conseil-points { grid-template-columns: 1fr; } }
 
@@ -318,3 +318,18 @@ mark.pp-neg { background: #fbdcdc; color: inherit; border-radius: 3px; padding: 
 .conseil-synthese textarea { width: 100%; border: 0; padding: 0; resize: vertical; font: inherit; font-size: 1.05rem; line-height: 1.5; background: transparent; color: #1d2b3a; }
 .conseil-synthese textarea:focus { outline: none; }
 .conseil-synthese:focus-within { box-shadow: 0 0 0 3px rgb(61 139 217 / 18%); }
+
+/* Mode conseil : mentions sur le trombinoscope et bilan du conseil */
+.conseil-codes { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 70%; }
+.conseil-code { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 6px; border-radius: 8px; font-weight: 800; font-size: .85rem; border: 2px solid; background: #fff; }
+.conseil-code.tone-gold { background: #fbefc2; color: #7a5a00; } .conseil-code.tone-green { background: #dff2e6; color: #1d6b40; }
+.conseil-code.tone-orange { background: #fde9d4; color: #8a4b0c; } .conseil-code.tone-red { background: #fadad6; color: #8f2318; }
+.conseil-code.tone-grey { background: #eef2f6; color: #4a5a6b; }
+.conseil-stats-cell { grid-column: span 2; }
+.conseil-stats { height: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid #9cc4ec; border-radius: 16px; background: linear-gradient(135deg, #f4f8fc, #fff); }
+.conseil-stats h3 { margin: 0 0 8px; font-size: 1rem; }
+.conseil-stats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.conseil-stats li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: .9rem; }
+.conseil-stats li strong { font-size: 1.1rem; }
+.conseil-stats p { margin: 8px 0 0; }
+@media (max-width: 600px) { .conseil-stats-cell { grid-column: 1 / -1; } }

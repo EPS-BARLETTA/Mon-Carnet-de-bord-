@@ -1,12 +1,23 @@
 'use strict';
 
+// [clé, libellé du bulletin, abréviation, ancienne mention (gardée si déjà donnée, plus proposée)].
+// Les clés ne changent pas : les mentions déjà enregistrées dans le carnet sont conservées.
 const BULLETIN_MENTIONS = [
-  ['felicitations', 'Félicitations'],
-  ['encouragements', 'Encouragements'],
-  ['travail', 'Avertissement travail'],
-  ['conduite', 'Avertissement conduite'],
-  ['mise-en-garde', 'Mise en garde'],
+  ['felicitations', 'Félicitations', 'F'],
+  ['encouragements', 'Encouragements', 'E'],
+  ['travail', 'Mise en garde travail', 'MT'],
+  ['conduite', 'Mise en garde comportement', 'MC'],
+  ['travail-conduite', 'Mise en garde comportement et travail', 'MTC'],
+  ['mise-en-garde', 'Mise en garde', 'MG', true],
 ];
+const mentionOffered = ([, , , legacy]) => !legacy;
+
+// Abréviations des mentions d'un élève (F, E, MT, MC, MTC) ; « travail » + « comportement » = MTC.
+function mentionCodes(mentions) {
+  const keys = new Set(mentions);
+  if (keys.has('travail') && keys.has('conduite')) { keys.delete('travail'); keys.delete('conduite'); keys.add('travail-conduite'); }
+  return BULLETIN_MENTIONS.filter(([key]) => keys.has(key)).map(([key, , code]) => ({key, code}));
+}
 
 // Mémo pour le conseil : une seule case, partagée par la fiche et le mode conseil.
 // L'ancienne « Note du conseil » (conseilNote) est reprise à la fin du mémo, sans doublon.
@@ -75,8 +86,8 @@ function renderBulletins(group, term, students, principal) {
       <label for="bulletinRemark">${principal ? 'Appréciation générale' : 'Appréciation EPS'}</label>
       <textarea id="bulletinRemark" rows="5" maxlength="6000" ${locked ? 'readonly' : ''}></textarea>
       ${principal ? `<fieldset class="bulletin-mentions" ${locked ? 'disabled' : ''}><legend>Mentions</legend>
-        ${BULLETIN_MENTIONS.map(([key, label]) =>
-          `<label class="choice-line"><input type="checkbox" name="mention" value="${key}"> ${label}</label>`).join('')}
+        ${BULLETIN_MENTIONS.map(([key, label, , legacy]) =>
+          `<label class="choice-line"${legacy ? ' data-legacy-mention hidden' : ''}><input type="checkbox" name="mention" value="${key}"> ${label}</label>`).join('')}
       </fieldset>
       <label for="bulletinMemo">Mémo pour le conseil</label>
       <textarea id="bulletinMemo" rows="4" maxlength="6000" ${locked ? 'readonly' : ''}></textarea>` : ''}
@@ -133,7 +144,11 @@ function renderBulletins(group, term, students, principal) {
     copy.disabled = !remark.value.trim();
     if (principal) {
       memo.value = current.memo;
-      for (const check of checks) check.checked = current.mentions.includes(check.value);
+      for (const check of checks) {
+        check.checked = current.mentions.includes(check.value);
+        const line = check.closest('[data-legacy-mention]');
+        if (line) line.hidden = !check.checked;
+      }
       PPPanel.resetVariant();
       PPPanel.render($('ppPanel'), {group, term, student, locked: carnetTermLocked(group, term),
         hasRemark: () => Boolean(remark.value.trim()),

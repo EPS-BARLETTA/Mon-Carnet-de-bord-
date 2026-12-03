@@ -64,6 +64,26 @@ const PPConseil = (() => {
   const mentionsText = entry => BULLETIN_MENTIONS.filter(([key]) => entry.mentions.includes(key)).map(([, label]) => label).join(' · ');
   const list = items => items?.length ? `<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '<p class="muted">—</p>';
 
+  // Dernière case du trombinoscope : le bilan des mentions données au conseil.
+  function statsCard(group, term, students) {
+    const counts = {};
+    let none = 0;
+    let validated = 0;
+    for (const student of students) {
+      const entry = bulletinEntry(group, term, student.id);
+      if (entry.validated) validated++;
+      const codes = mentionCodes(entry.mentions);
+      if (!codes.length) none++;
+      codes.forEach(({key}) => { counts[key] = (counts[key] || 0) + 1; });
+    }
+    const rows = BULLETIN_MENTIONS.filter(mention => mentionOffered(mention) || counts[mention[0]])
+      .map(([key, label, code]) => `<li><span class="conseil-code tone-${MENTION_TONE[key]}">${code}</span><span>${esc(label)}</span><strong>${counts[key] || 0}</strong></li>`).join('');
+    return `<li class="conseil-stats-cell"><div class="conseil-stats" aria-label="Bilan des mentions">
+      <h3>Bilan du conseil</h3>
+      <ul>${rows}<li><span class="conseil-code tone-grey">–</span><span>Sans mention</span><strong>${none}</strong></li></ul>
+      <p class="muted">${validated} / ${students.length} validé${validated > 1 ? 's' : ''}</p></div></li>`;
+  }
+
   function render(panel, group, term, students, onExit) {
     const locked = carnetTermLocked(group, term);
     const done = students.filter(student => bulletinEntry(group, term, student.id).validated).length;
@@ -87,8 +107,9 @@ const PPConseil = (() => {
           <strong>${esc(student.name)}</strong>
           <span class="conseil-mini">${result ? `${PPAnalyse.format(result.average)} · ${PPAnalyse.LEVELS[result.level]}` : '<span class="muted">pas de bulletin</span>'}</span>
           ${entry.validated ? '<span class="conseil-check" aria-label="Validé">✓</span>' : ''}
+          ${entry.mentions.length ? `<span class="conseil-codes">${codesHtml(entry)}</span>` : ''}
         </button></li>`;
-      }).join('')}</ul>
+      }).join('')}${statsCard(group, term, students)}</ul>
       ${locked ? '<p class="muted">Trimestre verrouillé : lecture seule.</p>' : ''}
     </section>`;
     panel.querySelectorAll('[data-photo]').forEach(slot => slot.replaceWith(RosterPortraits.photo(students[Number(slot.dataset.photo)].portrait)));
@@ -98,7 +119,8 @@ const PPConseil = (() => {
     window.scrollTo({top: panel.getBoundingClientRect().top + window.scrollY - 12});
   }
 
-  const MENTION_TONE = {felicitations: 'gold', encouragements: 'green', travail: 'red', conduite: 'red', 'mise-en-garde': 'orange'};
+  const MENTION_TONE = {felicitations: 'gold', encouragements: 'green', travail: 'orange', conduite: 'red', 'travail-conduite': 'red', 'mise-en-garde': 'orange'};
+  const codesHtml = entry => mentionCodes(entry.mentions).map(({key, code}) => `<span class="conseil-code tone-${MENTION_TONE[key]}" title="${esc(BULLETIN_MENTIONS.find(([k]) => k === key)[1])}">${code}</span>`).join('');
   const LEVEL_TONE = {excellent: 'green', tresbon: 'green', satisfaisant: 'blue', mitige: 'orange', fragile: 'red'};
 
   // Fiche « Remarque générale » : la présentation de la classe, lue avant de passer aux élèves un par un.
@@ -197,13 +219,14 @@ const PPConseil = (() => {
         <p class="conseil-text">${entry.conseil ? esc(entry.conseil) : '<span class="muted">Aucune appréciation saisie.</span>'}</p></div>
       <div class="cbox cbox-mention"><h3>Mention <small class="muted">· appui long sur une mention pour la retirer</small></h3>
         <div class="conseil-mentions">${mentions.map(([key, label]) => `<span class="cbadge big tone-${MENTION_TONE[key]}" data-mention="${key}">${esc(label)}</span>`).join(' ') || '<span class="muted">Aucune mention.</span>'}
-          ${!locked && mentions.length < BULLETIN_MENTIONS.length ? '<button type="button" class="conseil-add" id="conseilAddMention">+ Ajouter</button>' : ''}</div>
-        <div class="conseil-choices" id="conseilMentionChoices" hidden>${BULLETIN_MENTIONS.filter(([key]) => !entry.mentions.includes(key)).map(([key, label]) => `<button type="button" class="cbadge big tone-${MENTION_TONE[key]}" data-add-mention="${key}">${esc(label)}</button>`).join('')}</div></div>
+          ${!locked && BULLETIN_MENTIONS.some(mention => mentionOffered(mention) && !entry.mentions.includes(mention[0])) ? '<button type="button" class="conseil-add" id="conseilAddMention">+ Ajouter</button>' : ''}</div>
+        <div class="conseil-choices" id="conseilMentionChoices" hidden>${BULLETIN_MENTIONS.filter(mention => mentionOffered(mention) && !entry.mentions.includes(mention[0])).map(([key, label]) => `<button type="button" class="cbadge big tone-${MENTION_TONE[key]}" data-add-mention="${key}">${esc(label)}</button>`).join('')}</div></div>
       <div class="conseil-bottom">
         <label class="conseil-validate"><input type="checkbox" id="conseilValid" ${entry.validated ? 'checked' : ''} ${locked ? 'disabled' : ''}> Validé au conseil</label>
         <label class="conseil-note"><span>Mémo pour le conseil</span><textarea id="conseilNote" rows="3" maxlength="6000" placeholder="À retenir pour cet élève…" ${locked ? 'disabled' : ''}>${esc(entry.memo || '')}</textarea></label>
       </div>
       <div class="conseil-actions">
+        <button type="button" id="conseilCopy" ${entry.conseil ? '' : 'disabled'}>Copier l’appréciation</button>
         ${next ? `<button type="button" class="primary" id="conseilNext">${esc(next.name)} →</button>` : '<button type="button" class="primary" id="conseilEnd">Fin de la liste · trombinoscope</button>'}
       </div>
       <p class="muted" id="conseilStatus" role="status"></p>
@@ -258,6 +281,14 @@ const PPConseil = (() => {
       const badge = panel.querySelector('.cbox-identity .tone-valid');
       if (event.target.checked && !badge) panel.querySelector('.cbox-identity div').insertAdjacentHTML('beforeend', '<span class="cbadge tone-valid">✓ Validé</span>');
       if (!event.target.checked && badge) badge.remove();
+    };
+    panel.querySelector('#conseilCopy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(bulletinEntry(group, term, student.id).conseil);
+        status('Appréciation copiée.');
+      } catch {
+        status('Copie impossible sur cet appareil.');
+      }
     };
     const go = () => next ? fiche(panel, group, term, students, index + 1, onExit) : render(panel, group, term, students, onExit);
     (panel.querySelector('#conseilNext') || panel.querySelector('#conseilEnd')).onclick = go;

@@ -644,3 +644,9 @@ body{background:var(--bg)}
 
 /* Appui long sur une évaluation */
 .eval-row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* Fille / Garçon sur la carte d'appréciation */
+.remark-sex{display:inline-flex;gap:4px;margin-left:auto}
+.remark-sex button{min-width:34px;padding:4px 8px;border-radius:8px}
+.remark-sex button[aria-pressed="true"]{background:#1f6f4a;color:#fff;border-color:#1f6f4a}
+.sex-notice{margin:8px 0}

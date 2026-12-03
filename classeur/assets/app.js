@@ -378,11 +378,12 @@ function bilanPage(){
  if(!on)return html;
  html+='<div class="section-head"><h2>Appréciations pour le bulletin</h2><div class="row">'+btn("Proposer pour les appréciations vides","bilan-propose-all","primary")+btn("Copie élève par élève","bilan-copy-step","")+btn("Tout copier","bilan-copy-all","")+btn("Effacer toutes les appréciations","bilan-clear-all","danger")+'</div></div>';
  html+='<p class="muted small-text bilan-help">Coche au besoin un ou deux repères, puis « Reformuler » : chaque appui donne une autre appréciation. Le texte reste modifiable ; « Effacer » vide la case.</p>';
+ {const unknown=c.students.filter(s=>s.sex!=="F"&&s.sex!=="M").length;if(unknown)html+='<p class="notice sex-notice">'+plural(unknown,"élève")+' sans « Fille / Garçon » renseigné : '+(unknown>1?"leurs appréciations sont accordées":"son appréciation est accordée")+' au masculin. Touche F ou G sur la carte de l’élève.</p>'}
  html+='<section class="sheet remark-card remark-class"><div class="remark-head"><strong>Appréciation générale de la classe</strong></div><div class="remark-tags">'+CLASS_TAGS.map(([k,l])=>tagBtn("class",k,l,b.classTags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-class-remark="1" rows="3" placeholder="Appréciation de la classe…" aria-label="Appréciation générale de la classe">'+esc(b.classRemark)+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="class">'+countLabel(b.classRemark)+'</span><div class="row">'+btn("Effacer","bilan-clear:class","small quiet")+btn("Copier","bilan-copy:class","small quiet")+btn("Reformuler","bilan-propose:class","small")+'</div></div></section>';
  html+='<div class="remark-list">'+students.map(s=>{
   const tags=b.tags[s.id]||[],m=retainedMean(c,tri,s.id);
   const summary=bilanNotes(c,tri,s.id).filter(x=>x.coef>0).map(x=>esc(x.t.name)+' '+(x.status?STATUS[x.status].toLowerCase():x.note===null?"–":fr(x.note))).join(" · ")||"Aucune évaluation retenue";
-  return '<section class="sheet remark-card"><div class="remark-head"><strong>'+face(s)+esc(s.name)+'</strong><span class="remark-mean" data-bilan-mean="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</span></div><p class="muted small-text remark-notes">'+summary+'</p><div class="remark-tags">'+STUDENT_TAGS.map(([k,l])=>tagBtn(s.id,k,l,tags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-remark="'+esc(s.id)+'" rows="3" placeholder="Appréciation pour le bulletin…" aria-label="Appréciation de '+esc(s.name)+'">'+esc(b.remarks[s.id]||"")+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="'+esc(s.id)+'">'+countLabel(b.remarks[s.id])+'</span><div class="row">'+btn("Effacer","bilan-clear:"+s.id,"small quiet")+btn("Copier","bilan-copy:"+s.id,"small quiet")+btn("Reformuler","bilan-propose:"+s.id,"small")+'</div></div></section>';
+  return '<section class="sheet remark-card"><div class="remark-head"><strong>'+face(s)+esc(s.name)+'</strong><span class="remark-sex" role="group" aria-label="Fille ou garçon">'+[["F","F","Fille"],["M","G","Garçon"]].map(([v,l,t])=>'<button type="button" class="small" title="'+t+'" aria-pressed="'+(s.sex===v)+'" data-action="remark-sex:'+esc(s.id)+':'+v+'">'+l+'</button>').join("")+'</span><span class="remark-mean" data-bilan-mean="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</span></div><p class="muted small-text remark-notes">'+summary+'</p><div class="remark-tags">'+STUDENT_TAGS.map(([k,l])=>tagBtn(s.id,k,l,tags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-remark="'+esc(s.id)+'" rows="3" placeholder="Appréciation pour le bulletin…" aria-label="Appréciation de '+esc(s.name)+'">'+esc(b.remarks[s.id]||"")+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="'+esc(s.id)+'">'+countLabel(b.remarks[s.id])+'</span><div class="row">'+btn("Effacer","bilan-clear:"+s.id,"small quiet")+btn("Copier","bilan-copy:"+s.id,"small quiet")+btn("Reformuler","bilan-propose:"+s.id,"small")+'</div></div></section>';
  }).join("")+'</div>';
  return html;
 }
@@ -1220,6 +1221,14 @@ const actions={
   /* « Reformuler » : on tourne dans les variantes jusqu'à obtenir un texte différent de l'actuel. */
   let text="";for(let i=0;i<8;i++){text=target==="class"?classProposal(c,tri):studentProposal(c,tri,s);if(text!==current)break}
   lastProposal[target]=text;setRemark(target,text);save();
+ },
+ "remark-sex"(sid,sex){
+  const c=cls(),s=c.students.find(x=>x.id===sid);if(!s)return;
+  s.sex=s.sex===sex?null:sex;
+  /* Une proposition non retouchée est réécrite tout de suite avec le bon accord. */
+  const tri=bilanTri(),b=bilanOf(c,tri),current=b.remarks[sid]||"";
+  if(current&&current===lastProposal[sid]){const text=studentProposal(c,tri,s);lastProposal[sid]=text;b.remarks[sid]=text}
+  save();render();
  },
  "bilan-clear"(target){
   const b=bilanOf(cls(),bilanTri()),current=target==="class"?b.classRemark:b.remarks[target]||"";

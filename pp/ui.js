@@ -237,6 +237,7 @@ const PPPanel = (() => {
         missing.push(bulletin.name || 'nom illisible');
         continue;
       }
+      if (bulletin.sex && match.sex !== 'F' && match.sex !== 'M') match.sex = bulletin.sex;
       const target = bulletin.term || term;
       if (target !== term) otherTerms.add(target);
       all[target] = {...(all[target] || {}), [match.id]: {term: target, subjects: bulletin.subjects, life: bulletin.life, importedAt: new Date().toISOString()}};

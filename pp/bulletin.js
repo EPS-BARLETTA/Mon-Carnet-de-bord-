@@ -71,7 +71,10 @@ const PronoteBulletin = (() => {
     const cols = columns(rows);
     const all = rows.flatMap(row => row.items);
     const titleRow = rows.find(row => /Bulletin du/i.test(join(row.items)));
-    const info = {term: null, name: '', className: ''};
+    const info = {term: null, name: '', className: '', sex: null};
+    // « Née le … » / « Né le … » : sert à accorder les appréciations au féminin ou au masculin.
+    const born = rows.map(row => join(row.items)).map(text => /\bN(ée|é)\s+le\s+\d/i.exec(text)).find(Boolean);
+    if (born) info.sex = /ée/i.test(born[1]) ? 'F' : 'M';
     if (titleRow) {
       const match = /(\d)\s*(?:er|e|è|ème|eme)?\s*Trimestre/i.exec(join(titleRow.items));
       if (match) info.term = match[1];

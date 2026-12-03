@@ -441,12 +441,17 @@ const proposalTurns={},lastProposal={};
 const tierOf=m=>m===null?null:m>=17.5?"A":m>=16?"B":m>=14?"C":m>=12?"D":m>=10?"E":"F";
 const apsaLabel=n=>/^\p{Lu}\p{Ll}/u.test(n)?n.charAt(0).toLocaleLowerCase("fr")+n.slice(1):n;
 /* Jamais deux appréciations identiques dans la classe : on tire une autre formulation tant que le texte existe déjà chez un autre élève. */
+const earlierTris=tri=>({T2:["T1"],T3:["T1","T2"]})[tri]||[];
 function studentProposal(c,tri,s){
  const b=bilanOf(c,tri),norm=(x,id)=>{let t=String(x||"").trim().toLocaleLowerCase("fr");const st=c.students.find(y=>y.id===id),f=st&&firstName(st);if(f)t=t.split(f.toLocaleLowerCase("fr")).join("§");return t};
  /* Identique au prénom près (« Un trimestre remarquable pour Amaury… » / « … pour Victor… ») = doublon aussi. */
  const others=new Set(Object.entries(b.remarks).filter(([id])=>id!==s.id).map(([id,v])=>norm(v,id)).filter(Boolean));
- let text="";for(let i=0;i<24;i++){text=studentProposalOnce(c,tri,s);if(!others.has(norm(text,s.id)))break}
- return text;
+ /* Ne pas redonner à l'élève la remarque (ni la même première phrase) des trimestres précédents. */
+ const first=t=>t.split(/(?<=[.!?])\s/)[0];
+ const before=earlierTris(tri).map(x=>norm(bilanOf(c,x).remarks[s.id],s.id)).filter(Boolean),beforeFirst=new Set(before.map(first));
+ const fresh=t=>{const n=norm(t,s.id);return !before.includes(n)&&!beforeFirst.has(first(n))};
+ let text="",fallback="";for(let i=0;i<40;i++){text=studentProposalOnce(c,tri,s);const n=norm(text,s.id);if(others.has(n))continue;if(fresh(text))return text;if(!fallback&&!before.includes(n))fallback=text}
+ return fallback||text;
 }
 function studentProposalOnce(c,tri,s){
  const b=bilanOf(c,tri),tags=b.tags[s.id]||[],has=k=>tags.includes(k),P=firstName(s)||"l’élève",G=(m,f)=>s.sex==="F"?f:m,il=G("il","elle");
@@ -471,6 +476,10 @@ function studentProposalOnce(c,tri,s){
   E:["Des résultats convenables et largement perfectibles.","Des résultats justes satisfaisants pour "+P+" ce trimestre.","Un trimestre convenable, mais "+P+" peut viser mieux."],
   F:["Un trimestre fragile.","Des résultats insuffisants ce trimestre.","Un trimestre difficile pour "+P+"."]
  };
+ /* Évolution par rapport au trimestre précédent (moyenne retenue). */
+ const prev=earlierTris(tri).at(-1),pm=prev?retainedMean(c,prev,s.id):null,evo=pm===null?0:m-pm;
+ const evoLine=evo>=1.5&&has("progres")?"":evo>=1.5?pick(["Un trimestre en net progrès par rapport au précédent.","De réels progrès depuis le trimestre précédent : bravo !","Les efforts fournis depuis le dernier trimestre ont payé."],9)
+  :evo<=-1.5?pick(["Des résultats en baisse par rapport au trimestre précédent : attention à ce relâchement.","Attention au relâchement : les résultats sont en baisse depuis le dernier trimestre."],9):"";
  parts.push(discretOpen?G("Discret mais travailleur","Discrète mais travailleuse")+", "+P+" réalise "+{A:"un excellent",B:"un très bon",C:"un bon",D:"un"}[tier]+(t3?" troisième":"")+" trimestre"+(tier==="D"?" satisfaisant":"")+".":pick(OPEN[tier]));
  const att=[];
  if(has("progres"))att.push(pick(["Du mieux ce trimestre tant du point de vue de l’implication que du travail.","Des progrès réels se sont fait sentir au cours du trimestre."],1));
@@ -487,7 +496,8 @@ function studentProposalOnce(c,tri,s){
   F:["Il faut s’investir davantage dans les situations d’apprentissage pour progresser.","L’engagement en cours doit nettement progresser.","Il faudra se mobiliser davantage et ne pas se décourager."]
  };
  if(!att.length&&!discretOpen)att.push(pick(BASE[tier],5));
- parts.push(...att.slice(0,2));
+ if(evoLine)parts.push(evoLine);
+ parts.push(...att.slice(0,evoLine?1:2));
  const graded=notes.filter(x=>x.note!==null&&x.coef>0);
  if(graded.length>1){
   const low=graded.reduce((a,x)=>x.note<a.note?x:a);

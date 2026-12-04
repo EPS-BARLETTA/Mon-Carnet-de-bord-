@@ -330,7 +330,7 @@ const bilanTri=()=>trimesterLabels[activeTrimester]?activeTrimester:currentTrime
 function bilanOf(c,tri){
  if(!c.bilans||typeof c.bilans!=="object")c.bilans={};
  const b=c.bilans[tri]=c.bilans[tri]&&typeof c.bilans[tri]==="object"?c.bilans[tri]:{};
- ["coefs","keep","overrides","remarks","tags"].forEach(k=>{if(!b[k]||typeof b[k]!=="object")b[k]={}});
+ ["coefs","keep","overrides","remarks","tags","tones","shorts"].forEach(k=>{if(!b[k]||typeof b[k]!=="object")b[k]={}});
  if(!Array.isArray(b.classTags))b.classTags=[];
  if(typeof b.classRemark!=="string")b.classRemark="";
  return b;
@@ -377,13 +377,13 @@ function bilanPage(){
  }).join("")+'</tbody></table></div>';
  if(!on)return html;
  html+='<div class="section-head"><h2>Appréciations pour le bulletin</h2><div class="row">'+btn("Proposer pour les appréciations vides","bilan-propose-all","primary")+btn("Copie élève par élève","bilan-copy-step","")+btn("Tout copier","bilan-copy-all","")+btn("Effacer toutes les appréciations","bilan-clear-all","danger")+'</div></div>';
- html+='<p class="muted small-text bilan-help">Coche au besoin un ou deux repères, puis « Reformuler » : chaque appui donne une autre appréciation. Le texte reste modifiable ; « Effacer » vide la case.</p>';
+ html+='<p class="muted small-text bilan-help">« Plus positif », « Plus exigeant » et « Plus court » réécrivent l’appréciation dans ce sens ; « Reformuler » donne une autre version dans le même ton. Les repères (investi, discret…) restent disponibles sous « Repères ». Le texte reste modifiable ; « Effacer » vide la case.</p>';
  {const unknown=c.students.filter(s=>s.sex!=="F"&&s.sex!=="M").length;if(unknown)html+='<p class="notice sex-notice">'+plural(unknown,"élève")+' sans « Fille / Garçon » renseigné : '+(unknown>1?"leurs appréciations sont accordées":"son appréciation est accordée")+' au masculin. Touche F ou G sur la carte de l’élève.</p>'}
  html+='<section class="sheet remark-card remark-class"><div class="remark-head"><strong>Appréciation générale de la classe</strong></div><div class="remark-tags">'+CLASS_TAGS.map(([k,l])=>tagBtn("class",k,l,b.classTags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-class-remark="1" rows="3" placeholder="Appréciation de la classe…" aria-label="Appréciation générale de la classe">'+esc(b.classRemark)+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="class">'+countLabel(b.classRemark)+'</span><div class="row">'+btn("Effacer","bilan-clear:class","small quiet")+btn("Copier","bilan-copy:class","small quiet")+btn("Reformuler","bilan-propose:class","small")+'</div></div></section>';
  html+='<div class="remark-list">'+students.map(s=>{
   const tags=b.tags[s.id]||[],m=retainedMean(c,tri,s.id);
   const summary=bilanNotes(c,tri,s.id).filter(x=>x.coef>0).map(x=>esc(x.t.name)+' '+(x.status?STATUS[x.status].toLowerCase():x.note===null?"–":fr(x.note))).join(" · ")||"Aucune évaluation retenue";
-  return '<section class="sheet remark-card"><div class="remark-head"><strong>'+face(s)+esc(s.name)+'</strong><span class="remark-sex" role="group" aria-label="Fille ou garçon">'+[["F","F","Fille"],["M","G","Garçon"]].map(([v,l,t])=>'<button type="button" class="small" title="'+t+'" aria-pressed="'+(s.sex===v)+'" data-action="remark-sex:'+esc(s.id)+':'+v+'">'+l+'</button>').join("")+'</span><span class="remark-mean" data-bilan-mean="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</span></div><p class="muted small-text remark-notes">'+summary+'</p><div class="remark-tags">'+STUDENT_TAGS.map(([k,l])=>tagBtn(s.id,k,l,tags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-remark="'+esc(s.id)+'" rows="3" placeholder="Appréciation pour le bulletin…" aria-label="Appréciation de '+esc(s.name)+'">'+esc(b.remarks[s.id]||"")+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="'+esc(s.id)+'">'+countLabel(b.remarks[s.id])+'</span><div class="row">'+btn("Effacer","bilan-clear:"+s.id,"small quiet")+btn("Copier","bilan-copy:"+s.id,"small quiet")+btn("Reformuler","bilan-propose:"+s.id,"small")+'</div></div></section>';
+  return '<section class="sheet remark-card"><div class="remark-head"><strong>'+face(s)+esc(s.name)+'</strong><span class="remark-sex" role="group" aria-label="Fille ou garçon">'+[["F","F","Fille"],["M","G","Garçon"]].map(([v,l,t])=>'<button type="button" class="small" title="'+t+'" aria-pressed="'+(s.sex===v)+'" data-action="remark-sex:'+esc(s.id)+':'+v+'">'+l+'</button>').join("")+'</span><span class="remark-mean" data-bilan-mean="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</span></div><p class="muted small-text remark-notes">'+summary+'</p><div class="remark-tone">'+btn("+ Plus positif","bilan-tone:"+s.id+":1","small")+btn("− Plus exigeant","bilan-tone:"+s.id+":-1","small")+btn(b.shorts[s.id]?"Plus détaillé":"Plus court","bilan-short:"+s.id,"small")+'<span class="muted small-text">'+toneLabel(b,s.id)+'</span><details class="remark-more"'+(tags.length?" open":"")+'><summary>Repères</summary><div class="remark-tags">'+STUDENT_TAGS.map(([k,l])=>tagBtn(s.id,k,l,tags.includes(k))).join("")+'</div></details></div><textarea class="input remark-text" data-bilan-remark="'+esc(s.id)+'" rows="3" placeholder="Appréciation pour le bulletin…" aria-label="Appréciation de '+esc(s.name)+'">'+esc(b.remarks[s.id]||"")+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="'+esc(s.id)+'">'+countLabel(b.remarks[s.id])+'</span><div class="row">'+btn("Effacer","bilan-clear:"+s.id,"small quiet")+btn("Copier","bilan-copy:"+s.id,"small quiet")+btn("Reformuler","bilan-propose:"+s.id,"small")+'</div></div></section>';
  }).join("")+'</div>';
  return html;
 }
@@ -455,7 +455,10 @@ function studentProposal(c,tri,s){
 }
 function studentProposalOnce(c,tri,s){
  const b=bilanOf(c,tri),tags=b.tags[s.id]||[],has=k=>tags.includes(k),P=firstName(s)||"l’élève",G=(m,f)=>s.sex==="F"?f:m,il=G("il","elle");
- const notes=bilanNotes(c,tri,s.id),m=retainedMean(c,tri,s.id),tier=tierOf(m),t3=tri==="T3";
+ const notes=bilanNotes(c,tri,s.id),m=retainedMean(c,tri,s.id),t3=tri==="T3";
+ /* Ton choisi par l'enseignant (+ plus positif, − plus exigeant) et longueur (court = bilan + conclusion). */
+ const tone=Math.max(-2,Math.min(2,Number(b.tones[s.id])||0)),short=!!b.shorts[s.id];
+ const tier=m===null?tierOf(m):"ABCDEF"[Math.max(0,Math.min(5,"ABCDEF".indexOf(tierOf(m))-tone))];
  const key=s.id+tri,turn=proposalTurns[key]=(proposalTurns[key]??-1)+1,seed=hashStr(key)+turn;
  /* Chaque morceau de phrase est tiré indépendamment : bien plus de combinaisons différentes. */
  const pick=(list,k=0)=>list[(k?hashStr(seed+":"+k):seed)%list.length];
@@ -498,14 +501,24 @@ function studentProposalOnce(c,tri,s){
   F:["Il faut s’investir davantage dans les situations d’apprentissage pour progresser.","L’engagement en cours doit nettement progresser.","Il faudra se mobiliser davantage et ne pas se décourager."]
  };
  if(!att.length&&!discretOpen)att.push(pick(BASE[tier],5));
+ const DEMAND=["Il faudra se montrer plus exigeant"+G("","e")+" avec soi-même pour progresser.","Des efforts plus réguliers sont attendus.","Il faut gagner en rigueur et en régularité dans le travail.","L’engagement doit être plus constant d’une séance à l’autre."];
+ const WARM=["Un plaisir de "+G("le","la")+" voir progresser.","Une attitude toujours positive en cours.","Un état d’esprit très appréciable."];
+ if(short){
+  parts.push(...(tone<0?[pick(DEMAND,10)]:tone>1?[pick(WARM,11)]:[]));
+ }else{
  if(evoLine)parts.push(evoLine);
- parts.push(...att.slice(0,evoLine?1:2));
- const graded=notes.filter(x=>x.note!==null&&x.coef>0);
+ const kept=tone>0?att.filter(x=>!/Attention|canaliser|comportement doit|auraient pu|davantage|manque/.test(x)):att;
+ if(tone>0&&!kept.length)kept.push(pick(BASE[tier],5));
+ parts.push(...kept.slice(0,evoLine?1:2));
+ if(tone<0)parts.push(pick(DEMAND,10));
+ if(tone>1)parts.push(pick(WARM,11));
+ }
+ const graded=short||tone>0?[]:notes.filter(x=>x.note!==null&&x.coef>0);
  if(graded.length>1){
   const low=graded.reduce((a,x)=>x.note<a.note?x:a);
   if(low.note<10||low.note<=m-3){const A=apsaLabel(low.t.name);parts.push(pick(["Des difficultés en "+A+" ont pesé sur la moyenne trimestrielle.","Moins à l’aise en "+A+", "+il+" doit poursuivre ses efforts dans cette activité.","Il faudra continuer à travailler en "+A+" sans se démobiliser."],6))}
  }
- const neg=has("comportement")||has("implication");
+ const neg=tone<=0&&(has("comportement")||has("implication"));
  const CLOSE=t3?{A:["Le bilan annuel est très positif. Félicitations.","Félicitations pour cette belle année."],B:["Le bilan annuel est très positif.","Le bilan annuel est très positif. Félicitations."],C:["Le bilan annuel est positif."],D:["Le bilan annuel est satisfaisant."],E:["Le bilan annuel reste perfectible."],F:["Il faudra se mobiliser davantage l’an prochain. Courage."]}
   :{A:["Félicitations, poursuivez ainsi.","Félicitations."],B:["Poursuivez ainsi.","Félicitations, poursuivez ainsi."],C:["Poursuivez ainsi."],D:["Il faut poursuivre dans cette voie.","Poursuivez vos efforts."],E:["Il faut se mobiliser davantage au prochain trimestre."],F:["Réagissez !","Courage, il faut se ressaisir."]};
  let close=pick(CLOSE[tier],8);
@@ -513,6 +526,12 @@ function studentProposalOnce(c,tri,s){
  if(neg&&t3&&/Félicitations/.test(close))close="Le bilan annuel est positif.";
  parts.push(close);
  return parts.join(" ");
+}
+function toneLabel(b,sid){
+ const t=Number(b.tones[sid])||0,parts=[];
+ if(t)parts.push({2:"Très positif",1:"Plus positif","-1":"Plus exigeant","-2":"Très exigeant"}[t]);
+ if(b.shorts[sid])parts.push("court");
+ return parts.length?"Ton : "+parts.join(", "):"";
 }
 /* Appréciation de la classe : se compose à partir des traits cochés (qualités, points de vigilance, efficacité). */
 function classProposal(c,tri){
@@ -1233,6 +1252,21 @@ const actions={
   /* « Reformuler » : on tourne dans les variantes jusqu'à obtenir un texte différent de l'actuel. */
   let text="";for(let i=0;i<8;i++){text=target==="class"?classProposal(c,tri):studentProposal(c,tri,s);if(text!==current)break}
   lastProposal[target]=text;setRemark(target,text);save();
+ },
+ "bilan-tone"(sid,delta){
+  const c=cls(),tri=bilanTri(),b=bilanOf(c,tri),s=c.students.find(x=>x.id===sid);if(!s)return;
+  const current=b.remarks[sid]||"";
+  if(current.trim()&&current!==lastProposal[sid]&&!confirm("Remplacer l’appréciation écrite à la main par une version "+(Number(delta)>0?"plus positive":"plus exigeante")+" ?"))return;
+  const t=Math.max(-2,Math.min(2,(Number(b.tones[sid])||0)+Number(delta)));
+  if(t)b.tones[sid]=t;else delete b.tones[sid];
+  const text=studentProposal(c,tri,s);lastProposal[sid]=text;b.remarks[sid]=text;save();render();
+ },
+ "bilan-short"(sid){
+  const c=cls(),tri=bilanTri(),b=bilanOf(c,tri),s=c.students.find(x=>x.id===sid);if(!s)return;
+  const current=b.remarks[sid]||"";
+  if(current.trim()&&current!==lastProposal[sid]&&!confirm("Remplacer l’appréciation écrite à la main ?"))return;
+  if(b.shorts[sid])delete b.shorts[sid];else b.shorts[sid]=true;
+  const text=studentProposal(c,tri,s);lastProposal[sid]=text;b.remarks[sid]=text;save();render();
  },
  "remark-sex"(sid,sex){
   const c=cls(),s=c.students.find(x=>x.id===sid);if(!s)return;

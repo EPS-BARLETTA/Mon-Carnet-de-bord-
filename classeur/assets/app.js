@@ -461,8 +461,10 @@ function studentProposalOnce(c,tri,s){
  const pick=(list,k=0)=>list[(k?hashStr(seed+":"+k):seed)%list.length];
  if(m===null){
   if(has("arrive"))return G("Arrivé","Arrivée")+" en cours de trimestre, "+P+" n’a pas pu être "+G("évalué","évaluée")+". "+(t3?"Je lui souhaite une bonne continuation.":"Je compte sur son implication pour aborder sereinement le prochain trimestre.");
-  if(notes.length&&notes.every(x=>x.status==="dispense"))return G("Élève dispensé","Élève dispensée")+" lors des évaluations ce trimestre.";
-  if(notes.some(x=>x.status))return G("Non évalué","Non évaluée")+" ce trimestre en raison de ses absences ou dispenses.";
+  /* Dispensé (même si certaines évaluations n'ont rien de saisi) : une phrase simple. */
+  if(notes.some(x=>x.status==="dispense")&&!notes.some(x=>x.status==="absent"))return G("Élève dispensé","Élève dispensée")+" ce trimestre.";
+  if(notes.some(x=>x.status==="absent")&&!notes.some(x=>x.status==="dispense"))return G("Non évalué","Non évaluée")+" ce trimestre en raison de ses absences.";
+  if(notes.some(x=>x.status))return G("Non évalué","Non évaluée")+" ce trimestre en raison de ses absences et dispenses.";
   return "Aucune note enregistrée ce trimestre.";
  }
  const parts=[];

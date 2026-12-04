@@ -158,9 +158,13 @@ const PPPanel = (() => {
     };
     container.querySelector('.pp-remark')?.addEventListener('click', () => {
       // Reformuler : une autre formulation à chaque appui, différente du texte actuel.
+      // … et différente de la remarque du trimestre précédent (texte ou première phrase).
       const current = context.currentRemark?.() || '';
+      const first = text => text.split(/(?<=[.!?])\s/)[0].trim().toLowerCase();
+      const before = String(bulletinEntry(group, previousTerm(term), student.id).conseil || '').trim();
+      const stale = text => text === current || (before && (text.trim() === before || first(text) === first(before)));
       let text = PPAnalyse.remark(result, student.name, variant++);
-      for (let i = 0; i < 6 && text === current; i++) text = PPAnalyse.remark(result, student.name, variant++);
+      for (let i = 0; i < 12 && stale(text); i++) text = PPAnalyse.remark(result, student.name, variant++);
       context.onRemark(text);
       refresh();
     });
@@ -198,7 +202,7 @@ const PPPanel = (() => {
     });
     container.querySelector('.pp-check')?.addEventListener('click', event => context.onMention(event.target.dataset.mention));
     container.querySelector('.pp-copy-ia')?.addEventListener('click', async () => {
-      const text = PPIA.prompt(bulletin, store(group, previousTerm(term))[student.id] || null, student.name);
+      const text = PPIA.prompt(bulletin, store(group, previousTerm(term))[student.id] || null, student.name, bulletinEntry(group, previousTerm(term), student.id).conseil);
       try {
         await navigator.clipboard.writeText(text);
         status.textContent = 'Bulletin anonymisé copié, avec les consignes. Colle-le dans ton IA, puis recolle sa réponse ici.';
@@ -286,7 +290,7 @@ const PPIA = (() => {
     };
   }
 
-  function payload(bulletin, previous, name) {
+  function payload(bulletin, previous, name, previousRemark = '') {
     // Masque le nom de la classe ET celui lu dans le PDF, au cas où leur orthographe diffère.
     const hideClass = anonymizer(name);
     const hidePdf = bulletin.name && bulletin.name !== name ? anonymizer(bulletin.name) : text => text;
@@ -302,11 +306,12 @@ const PPIA = (() => {
       })),
       vie_scolaire: bulletin.life ? {demi_journees_absence: bulletin.life.halfDays, non_justifiees: bulletin.life.unjustified, retards: bulletin.life.late} : null,
       trimestre_precedent: previous ? previous.subjects.map(subject => ({matiere: subject.name, moyenne_eleve: subject.note})) : null,
+      remarque_trimestre_precedent: String(previousRemark || '').trim() ? hide(String(previousRemark).trim()) : null,
     };
   }
 
   const INSTRUCTIONS = `Tu aides un professeur principal de collège ou lycée français à préparer le conseil de classe.
-On te donne le bulletin ANONYMISÉ d'un élève (désigné par [Prénom]) : pour chaque matière, la moyenne de l'élève, celle de la classe et l'appréciation de l'enseignant ; la vie scolaire ; parfois les moyennes du trimestre précédent.
+On te donne le bulletin ANONYMISÉ d'un élève (désigné par [Prénom]) : pour chaque matière, la moyenne de l'élève, celle de la classe et l'appréciation de l'enseignant ; la vie scolaire ; parfois les moyennes du trimestre précédent et la remarque du professeur principal au trimestre précédent.
 
 Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :
 {
@@ -332,6 +337,7 @@ Règles :
   • Il nomme précisément les matières fragiles (« Attention cependant en physique-chimie où le niveau reste fragile. ») et donne un conseil concret, pas seulement un constat (« il vous faudra sortir de votre zone de confort et participer davantage », « un travail personnel plus régulier sera nécessaire »).
   • Il tient compte du moment de l'année (champ « trimestre ») : au 1er trimestre, regard vers le suivant (« laissant présager une très belle année scolaire », « nous comptons sur vous au prochain trimestre ») ; au 2e, la fin d'année (« pour finir l'année en beauté », « au dernier trimestre ») ; au 3e, le bilan annuel et l'an prochain (« qui vient clôturer une belle année scolaire », « l'an prochain »).
   • Si le trimestre précédent est connu, il relève l'évolution (« [Prénom] a su prendre en compte les remarques du précédent trimestre pour progresser. Bravo ! », « Attention à ce relâchement. »).
+  • Si « remarque_trimestre_precedent » est fourni : ne reprends ni sa première phrase ni ses formules, écris une remarque nouvelle ; dis si les conseils donnés alors ont été suivis (progrès, points toujours à travailler).
   • Ton bienveillant mais exigeant, expressif et chaleureux ; il peut utiliser des tournures vivantes (« osez vous mettre en avant », « vous avez du potentiel et nous souhaiterions vous voir rayonner en classe », « ne vous reposez pas sur vos lauriers », « surprenez-nous ! »), sans en abuser.
   • Dernière phrase : un encouragement adapté (« Poursuivez ainsi. », « Ne changez rien. », « Conservez ce bel état d'esprit. », « Vous en êtes largement capable. », « Nous vous en savons largement capable. », « À vous de jouer ! », « Nous comptons sur vous. », « Ne vous découragez pas. »).
   • Évite les formules creuses et répétitives (« de bons résultats, poursuivez ainsi » sans rien d'autre) : chaque remarque doit être propre à l'élève.
@@ -339,8 +345,8 @@ Règles :
 - Mention : félicitations pour un excellent bilan sans réserve ; encouragements pour un bilan satisfaisant porté par les efforts ou les progrès ; sinon aucune.`;
 
   // Texte prêt à coller dans une IA : consignes + bulletin anonymisé (aucun nom).
-  function prompt(bulletin, previous, name) {
-    return `${INSTRUCTIONS}\n\nVoici le bulletin anonymisé (format JSON) :\n${JSON.stringify(payload(bulletin, previous, name), null, 1)}`;
+  function prompt(bulletin, previous, name, previousRemark = '') {
+    return `${INSTRUCTIONS}\n\nVoici le bulletin anonymisé (format JSON) :\n${JSON.stringify(payload(bulletin, previous, name, previousRemark), null, 1)}`;
   }
 
   // Le copier-coller depuis une app d'IA abîme parfois le texte : entités « &#x20; », « \ » en fin de ligne,

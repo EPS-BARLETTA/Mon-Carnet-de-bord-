@@ -650,3 +650,10 @@ body{background:var(--bg)}
 .remark-sex button{min-width:34px;padding:4px 8px;border-radius:8px}
 .remark-sex button[aria-pressed="true"]{background:#1f6f4a;color:#fff;border-color:#1f6f4a}
 .sex-notice{margin:8px 0}
+
+/* Ton et longueur de l'appréciation */
+.remark-tone{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.remark-more{width:100%}
+.remark-more summary{cursor:pointer;color:#5a6f85;font-size:.85rem;padding:2px 0}
+.remark-more .remark-tags{margin-top:6px}
+@media print{.remark-tone{display:none}}

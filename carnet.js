@@ -100,7 +100,19 @@ function bindCarnetTermLocks(group) {
   }
 }
 
+// Trimestre choisi : mémorisé sur l'appareil pour ouvrir toutes les classes dessus.
+const CARNET_TERM_KEY = 'mon-carnet-eps-trimestre';
+function carnetSavedTerm() {
+  try {
+    const value = localStorage.getItem(CARNET_TERM_KEY);
+    return ['1', '2', '3'].includes(value) ? value : '1';
+  } catch {
+    return '1';
+  }
+}
+
 function renderCarnet(group, tab, term) {
+  try { localStorage.setItem(CARNET_TERM_KEY, term); } catch {}
   const root = classRoute(group);
   const students = [...group.students].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const locked = carnetTermLocked(group, term);
@@ -310,34 +322,26 @@ function carnetStudentDetails(group, term, studentId) {
   const tags = notes.tags.map(tag => ClasseurNotes.TAGS[tag]).filter(Boolean);
   const mean = notes.retained;
   const toneOf = value => value === null || value === undefined ? 'grey' : value >= 16 ? 'green' : value >= 12 ? 'blue' : value >= 10 ? 'orange' : 'red';
-  const kind = text => /Absent/.test(text) ? 'red' : /Oubli/.test(text) ? 'orange' : 'blue';
   const activities = carnetActivitySummary(group, studentId);
   const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
-  const activityBox = activities.length ? `<div class="cbox cbox-list tone-grey">
+  const longPeriods = periods.length ? `<h4>Dispenses longue durée</h4><ul class="sp-history">${[...periods].sort((a, b) => b.start.localeCompare(a.start)).map(period =>
+        `<li><span class="sp-date">Du ${esc(carnetDate(period.start))} au ${esc(carnetDate(period.end))}</span><span class="cbadge tone-blue">Dispense longue</span></li>`).join('')}</ul>` : '';
+  const activityBox = `<div class="cbox cbox-list tone-green">
       <h3>Par activité <small class="muted">· toute l’année</small></h3>
-      <ul class="sp-history sp-activities">${activities.map(item => `<li>
+      ${activities.length ? `<ul class="sp-history sp-activities">${activities.map(item => `<li>
         <span><strong>${esc(item.name)}</strong><small class="muted">${plural(item.sessions, 'séance')} · du ${esc(carnetDate(item.first))} au ${esc(carnetDate(item.last))}</small></span>
         <span class="sp-activity-badges"><span class="cbadge tone-green">${plural(item.present, 'présence')}</span>${item.absent ? `<span class="cbadge tone-red">${plural(item.absent, 'absence')}</span>` : ''}${item.forgot ? `<span class="cbadge tone-orange">${plural(item.forgot, 'oubli')}</span>` : ''}${item.exempt ? `<span class="cbadge tone-blue">${plural(item.exempt, 'dispense')}</span>` : ''}</span>
-      </li>`).join('')}</ul>
-    </div>` : '';
+      </li>`).join('')}</ul>` : '<p class="muted">Indique l’activité enseignée dans l’appel pour voir le bilan de chaque cycle.</p>'}
+      ${longPeriods}
+    </div>`;
   const tile = (label, value, tone) => `<div class="cbox cbox-figure tone-${tone}"><span>${label}</span><strong>${value}</strong></div>`;
   return `<div class="sp-figures">
-      ${tile('Moyenne du trimestre', mean === null ? '–' : ClasseurNotes.format(mean), toneOf(mean))}
-      ${tile('Absences', counts.absences, counts.absences ? 'red' : 'grey')}
-      ${tile('Oublis de tenue', counts.forgot, counts.forgot ? 'orange' : 'grey')}
-      ${tile('Séances dispensées', counts.exempt, counts.exempt ? 'blue' : 'grey')}
+      ${tile('Moyenne du trimestre', mean === null ? '–' : ClasseurNotes.format(mean), 'purple')}
+      ${tile('Absences', counts.absences, 'red')}
+      ${tile('Oublis de tenue', counts.forgot, 'orange')}
+      ${tile('Séances dispensées', counts.exempt, 'blue')}
     </div>
     ${notes.overridden ? `<p class="muted sp-note">Moyenne retenue ; calculée : ${ClasseurNotes.format(notes.computed)}</p>` : ''}
-
-    <div class="cbox cbox-list tone-grey">
-      <h3>Suivi de l’appel <small class="muted">· ${calls.length} appel${calls.length > 1 ? 's' : ''} saisi${calls.length > 1 ? 's' : ''}</small></h3>
-      ${history.length ? `<ul class="sp-history">${history.map(item => {
-        const [, date, label] = item.match(/<strong>(.*?)<\/strong><span>(.*?)<\/span>/) || [];
-        return `<li><span class="sp-date">${date}</span><span class="cbadge tone-${kind(label)}">${label}</span></li>`;
-      }).join('')}</ul>` : '<p class="muted">Aucune absence, dispense de séance ni tenue oubliée ce trimestre.</p>'}
-      ${periods.length ? `<h4>Dispenses longue durée</h4><ul class="sp-history">${[...periods].sort((a, b) => b.start.localeCompare(a.start)).map(period =>
-        `<li><span class="sp-date">Du ${esc(carnetDate(period.start))} au ${esc(carnetDate(period.end))}</span><span class="cbadge tone-blue">Dispense longue</span></li>`).join('')}</ul>` : ''}
-    </div>
 
     ${activityBox}
 

@@ -221,6 +221,48 @@ function carnetStudentExemptions(group, term, studentId) {
   return Array.isArray(exemptions?.[studentId]) ? exemptions[studentId] : [];
 }
 
+// Activité enseignée : enregistrée sur chaque séance d'appel (day.activity).
+// Pour une nouvelle date, on reprend l'activité de la dernière séance précédente.
+function carnetAllDays(group) {
+  const days = [];
+  for (const [term, byDate] of Object.entries(group.attendance || {})) {
+    for (const [date, day] of Object.entries(byDate || {})) days.push({term, date, day});
+  }
+  return days.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function carnetActivityBefore(group, date) {
+  const previous = carnetAllDays(group).filter(item => item.date < date && item.day?.activity);
+  return previous.at(-1)?.day.activity || '';
+}
+
+function carnetActivityNames() {
+  const names = new Set();
+  for (const group of typeof classes !== 'undefined' && Array.isArray(classes) ? classes : []) {
+    for (const {day} of carnetAllDays(group)) if (day?.activity) names.add(day.activity);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
+function carnetActivitySummary(group, studentId) {
+  const byActivity = new Map();
+  for (const {term, date, day} of carnetAllDays(group)) {
+    const name = day?.activity;
+    if (!name) continue;
+    if (!byActivity.has(name)) byActivity.set(name, {name, first: date, last: date, sessions: 0, present: 0, absent: 0, forgot: 0, exempt: 0});
+    const item = byActivity.get(name);
+    item.last = date;
+    item.sessions++;
+    const state = day.entries?.[studentId] || {};
+    if (state.absent) { item.absent++; continue; }
+    item.present++;
+    if (state.forgot) item.forgot++;
+    const long = carnetStudentExemptions(group, term, studentId).some(period => period.start <= date && period.end >= date);
+    if (state.excused || long) item.exempt++;
+  }
+  return [...byActivity.values()];
+}
+
 function carnetNumber(value) {
   return new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2}).format(value);
 }
@@ -269,6 +311,15 @@ function carnetStudentDetails(group, term, studentId) {
   const mean = notes.retained;
   const toneOf = value => value === null || value === undefined ? 'grey' : value >= 16 ? 'green' : value >= 12 ? 'blue' : value >= 10 ? 'orange' : 'red';
   const kind = text => /Absent/.test(text) ? 'red' : /Oubli/.test(text) ? 'orange' : 'blue';
+  const activities = carnetActivitySummary(group, studentId);
+  const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  const activityBox = activities.length ? `<div class="cbox cbox-list tone-grey">
+      <h3>Par activité <small class="muted">· toute l’année</small></h3>
+      <ul class="sp-history sp-activities">${activities.map(item => `<li>
+        <span><strong>${esc(item.name)}</strong><small class="muted">${plural(item.sessions, 'séance')} · du ${esc(carnetDate(item.first))} au ${esc(carnetDate(item.last))}</small></span>
+        <span class="sp-activity-badges"><span class="cbadge tone-green">${plural(item.present, 'présence')}</span>${item.absent ? `<span class="cbadge tone-red">${plural(item.absent, 'absence')}</span>` : ''}${item.forgot ? `<span class="cbadge tone-orange">${plural(item.forgot, 'oubli')}</span>` : ''}${item.exempt ? `<span class="cbadge tone-blue">${plural(item.exempt, 'dispense')}</span>` : ''}</span>
+      </li>`).join('')}</ul>
+    </div>` : '';
   const tile = (label, value, tone) => `<div class="cbox cbox-figure tone-${tone}"><span>${label}</span><strong>${value}</strong></div>`;
   return `<div class="sp-figures">
       ${tile('Moyenne du trimestre', mean === null ? '–' : ClasseurNotes.format(mean), toneOf(mean))}
@@ -287,6 +338,8 @@ function carnetStudentDetails(group, term, studentId) {
       ${periods.length ? `<h4>Dispenses longue durée</h4><ul class="sp-history">${[...periods].sort((a, b) => b.start.localeCompare(a.start)).map(period =>
         `<li><span class="sp-date">Du ${esc(carnetDate(period.start))} au ${esc(carnetDate(period.end))}</span><span class="cbadge tone-blue">Dispense longue</span></li>`).join('')}</ul>` : ''}
     </div>
+
+    ${activityBox}
 
     <div class="cbox cbox-list tone-green">
       <h3>Évaluations du trimestre</h3>
@@ -353,6 +406,8 @@ function renderCarnetAttendance(group, term, students) {
   $('carnetContent').innerHTML = `<div class="carnet-panel">
     <div class="carnet-controls">
       <label for="attendanceDate">Date de la séance <input id="attendanceDate" type="date" required></label>
+      <label for="attendanceActivity">Activité enseignée <input id="attendanceActivity" list="attendanceActivities" maxlength="40" autocomplete="off" placeholder="ex. Demi-fond"></label>
+      <datalist id="attendanceActivities"></datalist>
       <label for="attendanceHistory">Séances enregistrées <select id="attendanceHistory"></select></label>
     </div>
     <div id="attendanceSummary" class="attendance-summary" role="status"></div>
@@ -396,7 +451,9 @@ function renderCarnetAttendance(group, term, students) {
   const handoff = $('attendanceHandoff');
   const absentTitle = $('attendanceAbsentTitle');
   const absentNames = $('attendanceAbsentNames');
+  const activityField = $('attendanceActivity');
   dateField.value = carnetDay();
+  $('attendanceActivities').replaceChildren(...carnetActivityNames().map(name => new Option(name)));
 
   const termDays = () => group.attendance?.[term] || {};
   const day = () => termDays()[dateField.value];
@@ -404,10 +461,19 @@ function renderCarnetAttendance(group, term, students) {
   const activeExemption = id => carnetStudentExemptions(group, term, id).find(period =>
     period.start <= dateField.value && period.end >= dateField.value);
 
+  const currentActivity = () => activityField.value.trim().slice(0, 40);
+  function syncActivity() {
+    // Séance déjà enregistrée : son activité. Nouvelle date : celle de la dernière séance.
+    activityField.value = day() ? day().activity || '' : carnetActivityBefore(group, dateField.value);
+  }
+
   function writeDay(entries, finalized = false) {
     const date = dateField.value;
     if (!dateField.reportValidity()) return false;
-    return carnetCommit(group, 'attendance', {...group.attendance, [term]: {...termDays(), [date]: {entries, finalized}}}, term);
+    const record = {entries, finalized};
+    const activity = currentActivity();
+    if (activity) record.activity = activity;
+    return carnetCommit(group, 'attendance', {...group.attendance, [term]: {...termDays(), [date]: record}}, term);
   }
 
   function updateStudent(studentId, fields) {
@@ -463,7 +529,10 @@ function renderCarnetAttendance(group, term, students) {
 
   function paint() {
     const dates = Object.keys(termDays()).sort().reverse();
-    history.replaceChildren(new Option('Choisir une séance', ''), ...dates.map(date => new Option(carnetDate(date), date)));
+    history.replaceChildren(new Option('Choisir une séance', ''), ...dates.map(date => {
+      const activity = termDays()[date]?.activity;
+      return new Option(carnetDate(date) + (activity ? ' · ' + activity : ''), date);
+    }));
     history.value = day() ? dateField.value : '';
     const total = {present: 0, absent: 0, forgot: 0, excused: 0};
     const absences = [];
@@ -526,8 +595,18 @@ function renderCarnetAttendance(group, term, students) {
     message.textContent = day() ? '' : locked ? 'Aucun appel enregistré pour cette date.' : 'Un élève est présent par défaut. Coche les exceptions avant d’enregistrer.';
   }
 
-  dateField.oninput = paint;
-  history.onchange = () => { if (history.value) dateField.value = history.value; paint(); };
+  dateField.oninput = () => { syncActivity(); paint(); };
+  history.onchange = () => { if (history.value) dateField.value = history.value; syncActivity(); paint(); };
+  activityField.disabled = locked;
+  activityField.onchange = () => {
+    activityField.value = currentActivity();
+    // La séance n'existe pas encore : l'activité sera enregistrée avec le premier pointage.
+    if (!day()) return;
+    if (writeDay(day().entries || {}, day().finalized === true)) {
+      paint();
+      notify(activityField.value ? `Activité « ${activityField.value} » enregistrée pour cette séance.` : 'Activité retirée de cette séance.');
+    } else syncActivity();
+  };
   $('finishAttendance').disabled = locked || !students.length;
   $('finishAttendance').onclick = () => {
     if (!writeDay(day()?.entries || {}, true)) return;
@@ -538,6 +617,7 @@ function renderCarnetAttendance(group, term, students) {
   };
 
   if (locked && !day()) dateField.value = Object.keys(termDays()).sort().at(-1) || dateField.value;
+  syncActivity();
   paint();
 }
 

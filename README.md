@@ -4,6 +4,7 @@ Application statique, prévue pour les séances d’EPS sur iPad ou ordinateur.
 
 - Classes et trombinoscope PRONOTE importés depuis une capture JPG ou PNG.
 - Feuille d’appel par date et trimestre, avec accès à l’historique. Présence, oubli d’affaires et dispenses sont suivis séparément.
+- Activité enseignée sur chaque séance (ex. Demi-fond, Escalade) : elle est reprise automatiquement aux séances suivantes tant qu’on ne la change pas. La fiche élève récapitule présences, absences, oublis et dispenses par activité sur l’année.
 - Dispenses de séance avec durée facultative en minutes. Une dispense datée s’affiche pour toutes les séances concernées, y compris sur un autre trimestre.
 - Personnalisation du titre, du texte, de la couleur et de la photo d’accueil. Les classes reçoivent chacune une couleur modifiable.
 - Photos indépendantes sur la couverture, l’accueil du carnet et les classes. Appréciations EPS et fiches Prof principal par élève et trimestre, avec mentions, mémo et mode lecture. Ces données sont incluses dans la sauvegarde complète.

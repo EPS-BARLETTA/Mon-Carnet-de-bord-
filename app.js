@@ -802,9 +802,9 @@ function render() {
       renderDirectory();
     } else if (!subpage || ['appel', 'notes', 'bulletins', 'conseil', 'trombinoscope'].includes(subpage)) {
       const tab = subpage === 'conseil' && group.principal !== true ? 'bulletins' : subpage || 'appel';
-      renderCarnet(group, tab, ['1', '2', '3'].includes(boardId) ? boardId : '1');
+      renderCarnet(group, tab, ['1', '2', '3'].includes(boardId) ? boardId : carnetSavedTerm());
     } else if (subpage === 'tableau-blanc') {
-      renderBoardDirectory(group, ['1', '2', '3'].includes(boardId) ? boardId : '1');
+      renderBoardDirectory(group, ['1', '2', '3'].includes(boardId) ? boardId : carnetSavedTerm());
     } else if (subpage === 'eleves') {
       renderClassForm(group);
     } else if (subpage === 'seance' || subpage === 'tableau') {

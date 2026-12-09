@@ -338,3 +338,5 @@ mark.pp-neg { background: #fbdcdc; color: inherit; border-radius: 3px; padding: 
 .sp-activities li > span:first-child { display: flex; flex-direction: column; gap: 2px; }
 .sp-activity-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .sp-activity-badges .cbadge { margin-right: 0; font-size: .82rem; padding: 3px 8px; }
+.tone-purple { border-color: #7b5bb5; } .cbox.tone-purple { background: #f6f2fc; }
+.cbox-figure.tone-purple strong { color: #553a8c; }
